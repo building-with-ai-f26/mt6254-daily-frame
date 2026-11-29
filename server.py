@@ -2,6 +2,7 @@
 
 Serves the app in ./app and adds two small endpoints:
   GET /api/weather?lat=..&lon=..   current weather from OpenWeatherMap (key stays here, never in the browser)
+  POST /api/recap                  AI-written monthly summary via OpenRouter (see recap_ai.py)
   GET /config.js                   public PostHog settings for the browser
 
 Run:  python3 server.py      then open http://localhost:8000
@@ -22,6 +23,8 @@ import urllib.parse
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import recap_ai
 
 ROOT = Path(__file__).resolve().parent
 APP_DIR = ROOT / "app"
@@ -49,6 +52,7 @@ OWM_KEY = real(os.environ.get("OPENWEATHER_API_KEY", ""))
 DEFAULT_CITY = os.environ.get("WEATHER_CITY", "New York,US")
 POSTHOG_KEY = real(os.environ.get("POSTHOG_KEY", ""))
 POSTHOG_HOST = os.environ.get("POSTHOG_HOST", "https://us.i.posthog.com")
+OPENROUTER_KEY = real(os.environ.get("OPENROUTER_API_KEY", ""))
 PORT = int(os.environ.get("PORT", "8000"))
 ON_RENDER = bool(os.environ.get("RENDER"))  # Render sets RENDER=true on every service
 # Locally only this computer can reach the server; on Render the host must accept outside traffic.
@@ -57,30 +61,35 @@ OWM_URL = "https://api.openweathermap.org/data/2.5/weather"
 
 calls_today = {"date": time.strftime("%Y-%m-%d"), "count": 0}
 
-# ---------- rate limits for /api/weather ----------
-# The app needs one weather call per day per person, so these limits are generous for real use
+# ---------- rate limits ----------
+# Weather: the app needs one call per day per person, so these limits are generous for real use
 # but stop a script from burning through the OpenWeatherMap key (free plan: 60 calls/minute).
-PER_VISITOR_PER_MIN = int(os.environ.get("WEATHER_LIMIT_PER_VISITOR", "10"))
-ALL_VISITORS_PER_MIN = int(os.environ.get("WEATHER_LIMIT_TOTAL", "50"))  # stays under the 60/min key limit
-_hits = defaultdict(deque)   # visitor -> timestamps of recent calls
-_all_hits = deque()          # timestamps of recent calls from everyone
+# Recap: each call costs real money (a fraction of a cent), so the limits are tighter.
+LIMITS = {
+    "weather": (int(os.environ.get("WEATHER_LIMIT_PER_VISITOR", "10")),
+                int(os.environ.get("WEATHER_LIMIT_TOTAL", "50"))),  # stays under the 60/min key limit
+    "recap": (5, 20),
+}
+_hits = defaultdict(deque)                       # (route, visitor) -> timestamps of recent calls
+_all_hits = defaultdict(deque)                   # route -> timestamps of recent calls from everyone
 _lock = threading.Lock()
 
 
-def rate_limited(visitor):
-    """Return seconds to wait if this visitor (or everyone together) is over the limit, else 0."""
+def rate_limited(visitor, route="weather"):
+    """Return seconds to wait if this visitor (or everyone together) is over the route's limit, else 0."""
+    per_visitor, total = LIMITS[route]
     now = time.time()
     with _lock:
-        for q in (_hits[visitor], _all_hits):
+        mine, everyone = _hits[(route, visitor)], _all_hits[route]
+        for q in (mine, everyone):
             while q and now - q[0] > 60:
                 q.popleft()
-        mine = _hits[visitor]
-        if len(mine) >= PER_VISITOR_PER_MIN:
+        if len(mine) >= per_visitor:
             return int(60 - (now - mine[0])) + 1
-        if len(_all_hits) >= ALL_VISITORS_PER_MIN:
-            return int(60 - (now - _all_hits[0])) + 1
+        if len(everyone) >= total:
+            return int(60 - (now - everyone[0])) + 1
         mine.append(now)
-        _all_hits.append(now)
+        everyone.append(now)
         if len(_hits) > 5000:  # forget idle visitors so memory stays small
             for k in [k for k, q in _hits.items() if not q]:
                 del _hits[k]
@@ -175,8 +184,46 @@ class Handler(SimpleHTTPRequestHandler):
             return
         return super().do_GET()
 
+    def do_POST(self):
+        if urllib.parse.urlparse(self.path).path == "/api/recap":
+            return self.recap()
+        return self.send_json(404, {"error": "Not found"})
+
+    def recap(self):
+        """AI summary for one month. Body: {year, month (1-12), monthLabel, daysSoFar, isThisMonth, entries}.
+        The reflections are passed to OpenRouter and then forgotten: never stored, never logged."""
+        wait = rate_limited(self.visitor(), "recap")
+        if wait:
+            print(f"[recap] 429 rate limit for a visitor, retry in {wait}s")
+            return self.send_json(429, {"error": "Too many summaries. Try again in a minute."},
+                                  {"Retry-After": str(wait)})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if not 0 < length <= 120_000:
+            return self.send_json(413 if length else 400, {"error": "Request body missing or too large."})
+        try:
+            body = json.loads(self.rfile.read(length))
+            year, month = int(body["year"]), int(body["month"])
+            if not (2000 <= year <= 2100 and 1 <= month <= 12):
+                raise ValueError
+            days_so_far = max(1, min(31, int(body.get("daysSoFar", 31))))
+            label = str(body.get("monthLabel", f"{year}-{month:02d}"))[:40]
+            entries = recap_ai.clean_entries(body.get("entries"), year, month)
+        except (ValueError, KeyError, TypeError, recap_ai.RecapError):
+            return self.send_json(400, {"error": "Bad recap request."})
+        try:
+            result = recap_ai.summarize(entries, label, days_so_far, bool(body.get("isThisMonth")), OPENROUTER_KEY)
+        except recap_ai.RecapError as e:
+            print(f"[recap] failed: {e}")
+            return self.send_json(503 if not OPENROUTER_KEY else 502, {"error": str(e)})
+        print(f"[recap] {len(entries)} days · {result['tokens_in']} in / {result['tokens_out']} out tokens · "
+              f"{result['ms']} ms · cost ${result['cost_usd']:.5f} ({result['model']}, prompt {result['promptVersion']})")
+        return self.send_json(200, {k: result[k] for k in ("summary", "model", "promptVersion")})
+
     def weather(self, qs):
-        wait = rate_limited(self.visitor())
+        wait = rate_limited(self.visitor(), "weather")
         if wait:
             print(f"[weather] 429 rate limit for a visitor, retry in {wait}s")
             return self.send_json(429, {"error": "Too many weather requests. Try again in a minute."},
@@ -227,6 +274,7 @@ if __name__ == "__main__":
     print(f"Daily Frame running at http://localhost:{PORT}" + (f" (listening on {HOST})" if ON_RENDER else ""))
     print(f"  Weather: {'key loaded' if OWM_KEY else 'NO KEY (add OPENWEATHER_API_KEY to .env)'}")
     print(f"  PostHog: {'key loaded' if POSTHOG_KEY else 'off (add POSTHOG_KEY to .env)'}")
+    print(f"  AI recap: {'key loaded, ' + recap_ai.MODEL if OPENROUTER_KEY else 'NO KEY (add OPENROUTER_API_KEY to .env)'}")
     print("Press Ctrl+C to stop.")
     try:
         ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

@@ -618,6 +618,7 @@ async function openRecap(y, m) {
   buildCollage(photos);
 
   $('recap-summary').textContent = summaryText(entries, a, daysSoFar, isThisMonth);
+  loadAiSummary(entries, y, m, daysSoFar, isThisMonth);
   const themes = $('recap-themes');
   themes.innerHTML = '';
   a.themes.forEach((t) => {
@@ -662,6 +663,50 @@ async function openRecap(y, m) {
     fig.onclick = () => openDay(q.date);
     quotes.appendChild(fig);
   });
+}
+
+// ---------- AI summary ----------
+// The on-device summary above shows instantly. Then the month's dates, moods and reflection text
+// (never photos) go to /api/recap, which asks an AI model (via OpenRouter) for a warmer paragraph.
+// The result is cached on this device per month, so reopening a recap doesn't pay for a new call
+// unless that month's entries changed. If the AI call fails, the on-device summary stays.
+function recapSignature(entries) {
+  let h = 0;
+  for (const ch of JSON.stringify(entries)) h = (h * 31 + ch.codePointAt(0)) | 0;
+  return String(h);
+}
+async function loadAiSummary(entries, y, m, daysSoFar, isThisMonth) {
+  const note = $('recap-ai-note');
+  const payload = entries.map((e) => ({ date: e.date, mood: e.mood || null, text: (e.reflection || '').trim() }));
+  if (!payload.some((e) => e.text || e.mood)) { note.textContent = ''; return; }
+  const cacheKey = `recap-ai:${y}-${pad(m + 1)}`, sig = recapSignature(payload);
+  const stillHere = () => recapYear === y && recapMonth === m && !$('recap-view').hidden;
+  try {
+    const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+    if (cached?.sig === sig) { $('recap-summary').textContent = cached.summary; note.textContent = 'Summary written by AI from your reflections.'; return; }
+  } catch (_) {}
+  note.textContent = 'Writing your summary…';
+  const started = performance.now();
+  try {
+    const res = await fetch('/api/recap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        year: y, month: m + 1, daysSoFar, isThisMonth, entries: payload,
+        monthLabel: new Date(y, m, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.summary) throw new Error(body.error || `HTTP ${res.status}`);
+    store(cacheKey, JSON.stringify({ sig, summary: body.summary }));
+    track('recap_ai_done', { ms: Math.round(performance.now() - started), days: payload.length });
+    if (!stillHere()) return;
+    $('recap-summary').textContent = body.summary;
+    note.textContent = 'Summary written by AI from your reflections.';
+  } catch (err) {
+    track('recap_ai_failed', { reason: String(err.message).slice(0, 80) });
+    if (stillHere()) note.textContent = 'AI summary unavailable right now, so this one was made on your device.';
+  }
 }
 
 function shiftRecap(delta) {
