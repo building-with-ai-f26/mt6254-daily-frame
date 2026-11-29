@@ -161,6 +161,8 @@ button { font: inherit; }
 .cell:not(.blank):not(.future):hover { filter: brightness(.96); }
 
 .footnote { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
+.footnote.ai-note { text-align: left; margin: 8px 0 0; font-size: 12px; }
+.footnote.ai-note:empty { display: none; }
 
 /* ---------- day view ---------- */
 .photo-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; transition: border-color .15s; }

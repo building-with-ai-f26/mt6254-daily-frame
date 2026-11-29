@@ -5,15 +5,15 @@
 ## 1. Project Overview
 - **What this repo builds:** Daily Frame, a private photo journal: one photo and one honest reflection per day, kept on your own device. Each day's post also saves a snapshot of that day's weather.
 - **Primary user & core workflow:** People who want to journal without performing for social media. Open the calendar, tap today, add a photo, write a reflection, and look back at the month. See the living PRD in `docs/index.html`.
-- **Tech stack:** Plain HTML/CSS/JavaScript (no build step, no framework) · IndexedDB in the browser for entries and photos · Python 3 standard library server (`server.py`) · OpenWeatherMap Current Weather API · PostHog for analytics and session replay · hosted on Render (free web service, `render.yaml`). No AI model and no server database: the server stores nothing.
+- **Tech stack:** Plain HTML/CSS/JavaScript (no build step, no framework) · IndexedDB in the browser for entries and photos · Python 3 standard library server (`server.py`) · OpenWeatherMap Current Weather API · OpenRouter → Claude Haiku 5.5 for the AI monthly recap summary (`recap_ai.py`) · PostHog for analytics and session replay · hosted on Render (free web service, `render.yaml`). No server database: the server stores nothing.
 
 ## 2. Commands
 - **Install dependencies:** none. You only need Python 3 (preinstalled on macOS) and a browser.
-- **Set up keys (once):** `cp .env.example .env`, then put your OpenWeatherMap key (https://home.openweathermap.org/api_keys) after `OPENWEATHER_API_KEY=`. The PostHog key is already filled in (it is public).
+- **Set up keys (once):** `cp .env.example .env`, then put your OpenWeatherMap key (https://home.openweathermap.org/api_keys) after `OPENWEATHER_API_KEY=` and your OpenRouter key (https://openrouter.ai/keys) after `OPENROUTER_API_KEY=`. The human pastes keys; the agent never reads or prints them. The PostHog key is already filled in (it is public).
 - **Run locally:** `python3 server.py`, then open http://localhost:8000. Stop with Ctrl+C.
 - **Check the weather endpoint:** `curl "http://localhost:8000/api/weather?lat=40.73&lon=-74.00"`
-- **Run deterministic tests:** none yet (Build 4).
-- **Run model evals:** none (no AI model yet).
+- **Run deterministic tests:** `python3 -m unittest discover tests` (no network, no key, no cost).
+- **Run model evals:** `python3 tests/eval_recap.py --engine ai` (needs `OPENROUTER_API_KEY`; 10 calls, about $0.002). `--engine rules` scores the old on-device summary. `--from-json tests/results/<run>.json` re-scores saved output for free. Rubric and limits: `tests/RUBRIC.md`.
 
 Use `server.py`, not `python3 -m http.server`: the plain file server cannot call OpenWeatherMap, so the weather chip will show an error.
 
@@ -21,7 +21,9 @@ Use `server.py`, not `python3 -m http.server`: the plain file server cannot call
 
 | Path | What it is |
 | --- | --- |
-| `server.py` | Local server. Serves `app/`, answers `GET /api/weather` by calling OpenWeatherMap with the key from `.env`, and serves `GET /config.js` with the public PostHog settings. Logs each weather call with timing and cost. |
+| `server.py` | Local server. Serves `app/`, answers `GET /api/weather` by calling OpenWeatherMap with the key from `.env`, answers `POST /api/recap` (AI summary, via `recap_ai.py`), and serves `GET /config.js` with the public PostHog settings. Logs each API call with timing and cost, never reflection text. |
+| `recap_ai.py` | AI recap summary: validates entries, builds the prompt (`SYSTEM_PROMPTS`, current `PROMPT_VERSION`), calls OpenRouter, cleans the reply. The evals import it, so they test the exact prompt the app uses. |
+| `tests/` | `test_recap_ai.py` (unit tests), `eval_recap.py` + `recap_cases.json` + `RUBRIC.md` (Build 4 Track A evals), `results/` (saved eval runs). |
 | `app/index.html` | The single page: calendar view, day view (with the 5-face mood picker; faces live in `app/img/mood-1..5.png`) and monthly recap view. |
 | `app/app.js` | All app logic: IndexedDB storage, calendar, day view, photo resize and HEIC handling, reflection lock/edit, mood (`showMood`, `onMoodClick`), weather snapshot (`captureWeather`, `showWeather`), monthly recap (`openRecap`, `analyzeMonth`, `summaryText`) and animated collage (`buildCollage`), theme, analytics events. |
 | `app/analytics.js` | PostHog setup for the app, plus `track(event, props)` used by `app.js`. Does nothing if no key is set. |
@@ -36,13 +38,15 @@ Use `server.py`, not `python3 -m http.server`: the plain file server cannot call
 
 **Mood:** each day can store `entry.mood` (1 = rough … 5 = amazing). Tapping the selected face again clears it. A mood by itself is enough to keep a day's entry.
 
-**Monthly recap:** built entirely in the browser from that month's IndexedDB entries. No AI and no network calls. The summary uses recurring words (counted by how many days they appear), one standout sentence per day, and mood counts and trend. The collage shows up to 9 photos in a 4-column mosaic that slowly drifts and swaps photos every ~3 s, and it starts paused when the device asks for reduced motion. URL: `#recap-YYYY-MM`.
+**Monthly recap:** built in the browser from that month's IndexedDB entries. The summary paragraph is AI-written: `loadAiSummary` in `app.js` posts the month's `{date, mood, text}` (never photos) to `/api/recap` and caches the result in localStorage (`recap-ai:YYYY-MM`, keyed to a hash of the entries). Until it arrives, or if it fails, the on-device `summaryText` is shown. That on-device summary uses recurring words (counted by how many days they appear), one standout sentence per day, and mood counts and trend. The collage shows up to 9 photos in a 4-column mosaic that slowly drifts and swaps photos every ~3 s, and it starts paused when the device asks for reduced motion. URL: `#recap-YYYY-MM`.
 
 ## Privacy rules for this project
-- Photos and reflection text never leave the device. Do not send them to any API or analytics event; send counts or flags only. The mood value counts as private too: analytics get `mood_set`/`mood_cleared` with no value.
+- Photos never leave the device. Reflection text leaves it in exactly one place: `/api/recap`, to write the monthly summary (PRD v4 decision, shown to users in the recap footnote). Do not send reflections anywhere else, never store or log them on the server, and send only counts or flags to analytics. The mood value counts as private too: analytics get `mood_set`/`mood_cleared` with no value.
 - Anything that shows a photo or reflection gets the `ph-no-capture` class so PostHog replays block it. Location text gets `ph-mask`.
 - Never put the OpenWeatherMap key in anything under `app/` or `docs/`.
-- Every route that calls OpenWeatherMap goes through `rate_limited()` in `server.py` (10 calls per visitor per minute, 50 for everyone together). Keep it that way for any new API route.
+- Every route that calls an outside API goes through `rate_limited(visitor, route)` in `server.py` (weather: 10 per visitor per minute, 50 total; recap: 5 and 20, because each call costs money). Keep it that way for any new API route.
+- Never put the OpenRouter key in anything under `app/` or `docs/`.
+- Changing the AI prompt: add a new version to `SYSTEM_PROMPTS` instead of editing an old one, run the eval, and only then point `PROMPT_VERSION` at it.
 
 ## 3. Non-Negotiable Engineering Rules
 1. **Plan before coding:** Before touching multiple files, propose a brief plan and wait for approval.
@@ -74,4 +78,6 @@ Stop and ask the human before any of these, even if a task seems to need it:
 ## 6. Rules learned from real mistakes
 - **Read the actual license before naming it.** In Build 1 the agent vendored `heic-to` and wrote "MIT" in the commit message, but `app/vendor/LICENSE` is LGPL-3.0. Before saying what license a dependency has, open its LICENSE file (or `npm view <pkg> license`) and quote what it says.
 - **Commit work in progress.** In Build 2 an untracked experiment (Spotify/YouTube) was never committed, so the work left no record. Commit small steps on the day they happen, even when they don't work yet.
+- **Turn off hidden reasoning for short AI outputs.** In Build 4 the eval found summaries cut off mid-sentence: Claude Haiku 5.5 spent ~235 of its 350 `max_tokens` on reasoning tokens. `recap_ai.call_model` now sends `"reasoning": {"enabled": false}` and trims any `finish_reason == "length"` reply to its last full sentence. Check `completion_tokens_details.reasoning_tokens` when output looks short.
+- **Read the output, not just the score.** The first recap baseline scored 39/40 while clearly saying untrue things; a cut-off bug inflated another run. Always open `tests/results/*.md` before believing an eval number.
 - **Bump the `?v=` on `style.css` and `app.js` in `app/index.html` whenever you change either file.** On Nov 24 Chrome kept serving old CSS/JS with new HTML (the calendar showed "01Month" and no days). `server.py` now sends `Cache-Control: no-cache`, and the version string makes sure no stale copy (HTTP cache or a service worker left by another app on the same port) is reused.
