@@ -164,7 +164,6 @@ async function openDay(k) {
   await flushReflection(); // finish saving the day we are leaving
   currentDay = k;
   location.hash = k;
-  stopCollage();
   $('recap-view').hidden = true;
   $('calendar-view').hidden = true;
   $('day-view').hidden = false;
@@ -250,7 +249,8 @@ async function save(patch, k = currentDay) {
   if (!entry.weather && k === todayKey() && weatherFailedFor !== k) captureWeather(k);
 }
 
-// ---------- weather: a snapshot of today's weather, saved with today's post ----------
+// ---------- weather: saved with the post. Today: current weather (OpenWeatherMap). A past day: that
+// day's high/low (Open-Meteo, via server.py). Fetched when a photo is added or replaced, and on today's first save. ----------
 // The browser asks our own server (server.py), which calls OpenWeatherMap with the key from .env.
 // The key never reaches the browser. Past days only show weather if it was captured that day.
 // Material Symbols Rounded names (the font in app/fonts/ draws each name as its icon).
@@ -265,14 +265,22 @@ function showWeather(w, { loading = false, error = '' } = {}) {
   $('weather-retry').hidden = !error;
   box.classList.toggle('error', !!error);
   if (loading) {
-    box.hidden = false; $('weather-icon').textContent = 'more_horiz'; $('weather-text').textContent = 'Getting today\'s weather…'; return;
+    box.hidden = false; $('weather-credit').hidden = true; $('weather-icon').textContent = 'more_horiz';
+    $('weather-text').textContent = currentDay === todayKey() ? 'Getting today\'s weather…' : 'Getting this day\'s weather…'; return;
   }
+  $('weather-credit').hidden = true;
   if (error) { box.hidden = false; $('weather-icon').textContent = 'warning'; $('weather-text').textContent = error; return; }
   if (!w) { box.hidden = true; return; }
   box.hidden = false;
   $('weather-icon').textContent = weatherIcon(w.icon);
-  const time = new Date(w.capturedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const place = w.city ? ` · ${w.city}` : '';
+  if (w.lowC != null) {
+    // A past day (Open-Meteo): that day's high and low. Their licence asks for a credit link next to it.
+    $('weather-text').textContent = `High ${toF(w.tempC)}°F (${w.tempC}°C) / low ${toF(w.lowC)}°F (${w.lowC}°C) · ${w.description}${place}`;
+    $('weather-credit').hidden = false;
+    return;
+  }
+  const time = new Date(w.capturedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   $('weather-text').textContent = `${toF(w.tempC)}°F (${w.tempC}°C) · ${w.description}${place} · ${time}`;
 }
 
@@ -290,14 +298,17 @@ function captureWeather(day) {
     const started = performance.now();
     try {
       const c = await getPosition(); // falls back to WEATHER_CITY in .env if location is off
-      const qs = c ? `?lat=${c.latitude.toFixed(2)}&lon=${c.longitude.toFixed(2)}` : '';
-      const res = await fetch('/api/weather' + qs);
+      // Today: current weather. A past day: that day's weather, at where you are now.
+      const params = new URLSearchParams(c ? { lat: c.latitude.toFixed(2), lon: c.longitude.toFixed(2) } : {});
+      if (day !== todayKey()) params.set('date', day);
+      const qs = params.toString();
+      const res = await fetch('/api/weather' + (qs ? '?' + qs : ''));
       const data = await res.json().catch(() => ({ error: 'Weather needs the app server. Start it with: python3 server.py' }));
       if (!res.ok || data.error) throw new Error(data.error || 'Weather unavailable right now.');
       weatherFailedFor = null;
       await save({ weather: data }, day);
       if (day === currentDay) showWeather(data);
-      track('weather_captured', { ms: Math.round(performance.now() - started), used_location: !!c });
+      track('weather_captured', { ms: Math.round(performance.now() - started), used_location: !!c, is_today: day === todayKey() });
     } catch (err) {
       weatherFailedFor = day; // don't retry on every autosave; the Retry button tries again
       if (day === currentDay) showWeather(null, { error: err.message });
@@ -324,6 +335,10 @@ async function usePhoto(file) {
     showPhoto(blob);
     await save({ photo: blob }, day);
     track('photo_added', { is_today: day === todayKey() });
+    // Every new or replaced photo refreshes the weather for that day, at where you are now.
+    weatherFailedFor = null;
+    await weatherInFlight; // today's first save may already be fetching it
+    captureWeather(day);
   } catch (err) {
     console.error(err);
     const ext = (file.name.split('.').pop() || 'this').toUpperCase();
@@ -399,8 +414,7 @@ async function onMoodClick(e) {
 // ---------- monthly recap: summary + animated collage, built in this browser from this month's entries ----------
 // No AI and no network calls: the "summary" is made from your own words (recurring themes, standout
 // sentences) and your moods, so reflections and photos never leave the device.
-let recapYear, recapMonth, collageTimer = null, collagePaused = false;
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let recapYear, recapMonth;
 
 const STOPWORDS = new Set(`a about above after again against all almost also always am an and another any anyone anything
 are aren't around as at back be became because been before being below between both but by came can can't cannot come
@@ -507,82 +521,32 @@ function summaryText(entries, a, daysSoFar, isThisMonth) {
 }
 
 // ---------- the animated collage ----------
-// Up to 9 tiles in a 4-column mosaic. Each photo slowly drifts and zooms; every few seconds one tile
-// crossfades to a photo that isn't showing yet (or two tiles trade places when every photo is already up).
-function tileSpan(i, n) {
-  if (n === 1) return [4, 2];
-  if (n === 2) return [2, 2];
-  if (i === 0) return [2, 2];
-  if (n === 3) return [2, 1];
-  if (n === 4) return i === 1 ? [2, 1] : [1, 1];
-  if (n === 6 && i === 5) return [4, 1];
-  if (n === 7 && i >= 5) return [2, 1];
-  if (n === 8 && i === 7) return [2, 1];
-  return [1, 1];
-}
-
-function setTile(tile, entry, url) {
-  tile.dataset.date = entry.date;
-  tile.querySelector('img').src = url;
-  tile.querySelector('.tile-date').textContent = shortDate(entry.date);
-  tile.setAttribute('aria-label', `Open ${fromKey(entry.date).toDateString()}`);
-}
-
-function stopCollage() { clearInterval(collageTimer); collageTimer = null; }
+// A cork board: up to 9 of the month's photos drop in one by one as polaroids, each with a small
+// random tilt and a push pin. The motion is all CSS (see .polaroid in style.css); with "reduce motion"
+// on, they appear already pinned. Opening the recap again reshuffles which photos are shown.
+const PIN_COLORS = ['#f28fae', '#7fb3e8', '#f6cd5c', '#7fd1b9', '#b89cf0'];
+const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
 function buildCollage(photoEntries) {
-  stopCollage();
   const box = $('collage');
   box.innerHTML = '';
   $('collage-block').hidden = !photoEntries.length;
   if (!photoEntries.length) return;
-  const urls = new Map(photoEntries.map((e) => [e.date, urlFor(e.photo)]));
-  const order = shuffle([...photoEntries]);
-  const n = Math.min(order.length, 9);
-  const pool = order.slice(n); // photos waiting for their turn
-  const shown = order.slice(0, n);
-  shown.forEach((e, i) => {
-    const tile = el('button', 'tile');
-    const [c, r] = tileSpan(i, n);
-    tile.style.gridColumn = `span ${c}`;
-    tile.style.gridRow = `span ${r}`;
-    tile.style.setProperty('--i', i);
-    tile.style.setProperty('--dx', `${(Math.random() * 6 - 3).toFixed(1)}%`);
-    tile.style.setProperty('--dy', `${(Math.random() * 6 - 3).toFixed(1)}%`);
-    tile.append(el('img'), el('span', 'tile-date'));
-    tile.querySelector('img').alt = '';
-    setTile(tile, e, urls.get(e.date));
-    tile.onclick = () => openDay(tile.dataset.date);
-    box.appendChild(tile);
-  });
-
-  const tiles = [...box.children];
-  const fadeSwap = (tile, entry) => {
-    tile.classList.add('swapping');
-    setTimeout(() => { setTile(tile, entry, urls.get(entry.date)); tile.classList.remove('swapping'); }, 450);
-  };
-  if (n < 2) return;
-  collageTimer = setInterval(() => {
-    if (collagePaused || document.hidden) return;
-    const i = Math.floor(Math.random() * n);
-    if (pool.length) {
-      pool.push(shown[i]);
-      shown[i] = pool.shift();
-      fadeSwap(tiles[i], shown[i]);
-    } else {
-      let j = Math.floor(Math.random() * (n - 1)); if (j >= i) j++;
-      [shown[i], shown[j]] = [shown[j], shown[i]];
-      fadeSwap(tiles[i], shown[i]); fadeSwap(tiles[j], shown[j]);
-    }
-  }, 2800);
-}
-
-function setCollagePaused(paused) {
-  collagePaused = paused;
-  $('collage').classList.toggle('paused', paused);
-  $('collage-toggle').replaceChildren(el('span', 'icon', paused ? 'play_arrow' : 'pause'), paused ? 'Play' : 'Pause');
-  $('collage-toggle').firstChild.setAttribute('aria-hidden', 'true');
-  $('collage-toggle').setAttribute('aria-pressed', String(paused));
+  shuffle([...photoEntries]).slice(0, 9)
+    .sort((a, b) => a.date.localeCompare(b.date)) // pinned in date order, left to right
+    .forEach((e, i) => {
+      const card = el('button', 'polaroid');
+      card.style.setProperty('--i', i);
+      card.style.setProperty('--rot', `${rand(-7, 7).toFixed(1)}deg`);
+      card.style.setProperty('--dx', `${rand(-6, 6).toFixed(0)}px`);
+      card.style.setProperty('--dy', `${rand(-6, 10).toFixed(0)}px`);
+      card.style.setProperty('--pin', PIN_COLORS[i % PIN_COLORS.length]);
+      card.setAttribute('aria-label', `Open ${fromKey(e.date).toDateString()}`);
+      const img = el('img'); img.src = urlFor(e.photo); img.alt = '';
+      card.append(el('span', 'pin'), img, el('span', 'polaroid-date', shortDate(e.date)));
+      card.onclick = () => openDay(e.date);
+      box.appendChild(card);
+    });
 }
 
 // ---------- recap view ----------
@@ -614,13 +578,11 @@ async function openRecap(y, m) {
     : '';
   window.scrollTo(0, 0);
   track('recap_opened', { is_this_month: isThisMonth, days: entries.length, photos: photos.length, moods: a.moods.length });
-  if (!entries.length) { stopCollage(); return; }
+  if (!entries.length) return;
 
-  setCollagePaused(reduceMotion.matches); // respect "reduce motion": start still, Play is one tap away
   buildCollage(photos);
 
-  $('recap-summary').textContent = summaryText(entries, a, daysSoFar, isThisMonth);
-  loadAiSummary(entries, y, m, daysSoFar, isThisMonth);
+  loadAiSummary(entries, y, m, daysSoFar, isThisMonth, summaryText(entries, a, daysSoFar, isThisMonth));
   const themes = $('recap-themes');
   themes.innerHTML = '';
   a.themes.forEach((t) => {
@@ -677,16 +639,40 @@ function recapSignature(entries) {
   for (const ch of JSON.stringify(entries)) h = (h * 31 + ch.codePointAt(0)) | 0;
   return String(h);
 }
-async function loadAiSummary(entries, y, m, daysSoFar, isThisMonth) {
+// The summary "types itself out" with a blinking cursor. Screen readers get the whole text at once
+// (a hidden copy), and with "reduce motion" on it simply appears. Opening another recap stops it.
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let typingRun = 0;
+function typeSummary(text, waiting = false) {
+  const box = $('recap-summary'), run = ++typingRun;
+  const typed = el('span'), caret = el('span', 'caret');
+  typed.setAttribute('aria-hidden', 'true'); caret.setAttribute('aria-hidden', 'true');
+  box.replaceChildren(el('span', 'sr-only', text), typed, caret);
+  if (waiting) return; // just the blinking cursor until the summary arrives
+  if (reduceMotion.matches) { typed.textContent = text; caret.remove(); return; }
+  const perTick = Math.max(1, Math.ceil(text.length / 160)); // about 3.5 s whatever the length
+  let i = 0;
+  const tick = () => {
+    if (run !== typingRun) return; // another summary took over
+    i = Math.min(text.length, i + perTick);
+    typed.textContent = text.slice(0, i);
+    if (i < text.length) setTimeout(tick, /[.,;:!?]/.test(text[i - 1]) ? 90 : 22);
+    else setTimeout(() => run === typingRun && caret.remove(), 1200);
+  };
+  tick();
+}
+
+async function loadAiSummary(entries, y, m, daysSoFar, isThisMonth, fallback) {
   const note = $('recap-ai-note');
   const payload = entries.map((e) => ({ date: e.date, mood: e.mood || null, text: (e.reflection || '').trim() }));
-  if (!payload.some((e) => e.text || e.mood)) { note.textContent = ''; return; }
+  if (!payload.some((e) => e.text || e.mood)) { note.textContent = ''; typeSummary(fallback); return; }
   const cacheKey = `recap-ai:${y}-${pad(m + 1)}`, sig = recapSignature(payload);
   const stillHere = () => recapYear === y && recapMonth === m && !$('recap-view').hidden;
   try {
     const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
-    if (cached?.sig === sig) { $('recap-summary').textContent = cached.summary; note.textContent = 'Summary written by AI from your reflections.'; return; }
+    if (cached?.sig === sig) { typeSummary(cached.summary); note.textContent = 'Summary written by AI from your reflections.'; return; }
   } catch (_) {}
+  typeSummary('', true);
   note.textContent = 'Writing your summary…';
   const started = performance.now();
   try {
@@ -703,11 +689,13 @@ async function loadAiSummary(entries, y, m, daysSoFar, isThisMonth) {
     store(cacheKey, JSON.stringify({ sig, summary: body.summary }));
     track('recap_ai_done', { ms: Math.round(performance.now() - started), days: payload.length });
     if (!stillHere()) return;
-    $('recap-summary').textContent = body.summary;
+    typeSummary(body.summary);
     note.textContent = 'Summary written by AI from your reflections.';
   } catch (err) {
     track('recap_ai_failed', { reason: String(err.message).slice(0, 80) });
-    if (stillHere()) note.textContent = 'AI summary unavailable right now, so this one was made on your device.';
+    if (!stillHere()) return;
+    typeSummary(fallback);
+    note.textContent = 'AI summary unavailable right now, so this one was made on your device.';
   }
 }
 
@@ -717,7 +705,6 @@ function shiftRecap(delta) {
 }
 
 function backFromRecap() {
-  stopCollage();
   viewYear = recapYear; viewMonth = recapMonth;
   history.replaceState(null, '', location.pathname);
   $('recap-view').hidden = true;
@@ -767,7 +754,6 @@ $('recap-btn').onclick = () => openRecap(viewYear, viewMonth);
 $('recap-back').onclick = backFromRecap;
 $('recap-prev').onclick = () => shiftRecap(-1);
 $('recap-next').onclick = () => shiftRecap(1);
-$('collage-toggle').onclick = () => setCollagePaused(!collagePaused);
 $('weather-retry').onclick = () => { weatherFailedFor = null; captureWeather(currentDay); };
 $('delete-btn').onclick = async () => {
   if (!confirm('Delete this day\'s photo and reflection?')) return;

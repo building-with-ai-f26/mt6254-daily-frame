@@ -2,6 +2,7 @@
 
 Serves the app in ./app and adds two small endpoints:
   GET /api/weather?lat=..&lon=..   current weather from OpenWeatherMap (key stays here, never in the browser)
+      ...&date=YYYY-MM-DD          that past day's weather from Open-Meteo (free, no key, CC BY 4.0)
   POST /api/recap                  AI-written monthly summary via OpenRouter (see recap_ai.py)
   GET /config.js                   public PostHog settings for the browser
 
@@ -12,9 +13,11 @@ The same file runs the live site on Render (see render.yaml): there it listens o
 and reads its keys from Render's environment variables instead of .env.
 """
 
+import datetime
 import json
 import math
 import os
+import re
 import threading
 import time
 from collections import defaultdict, deque
@@ -58,6 +61,23 @@ ON_RENDER = bool(os.environ.get("RENDER"))  # Render sets RENDER=true on every s
 # Locally only this computer can reach the server; on Render the host must accept outside traffic.
 HOST = os.environ.get("HOST", "0.0.0.0" if ON_RENDER else "127.0.0.1")
 OWM_URL = "https://api.openweathermap.org/data/2.5/weather"
+OWM_GEO_URL = "https://api.openweathermap.org/geo/1.0"      # place names for past-day weather
+METEO_RECENT_URL = "https://api.open-meteo.com/v1/forecast"   # roughly the last 3 months
+METEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"  # 1940 up to about 5 days ago
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+# WMO weather codes (what Open-Meteo returns) -> a plain description and the matching
+# OpenWeatherMap icon code, so app.js shows past and current weather with the same icons.
+WMO = {0: ("clear sky", "01d"), 1: ("mainly clear", "02d"), 2: ("partly cloudy", "02d"), 3: ("overcast", "04d"),
+       45: ("fog", "50d"), 48: ("freezing fog", "50d"),
+       51: ("light drizzle", "09d"), 53: ("drizzle", "09d"), 55: ("heavy drizzle", "09d"),
+       56: ("freezing drizzle", "09d"), 57: ("freezing drizzle", "09d"),
+       61: ("light rain", "10d"), 63: ("rain", "10d"), 65: ("heavy rain", "10d"),
+       66: ("freezing rain", "10d"), 67: ("freezing rain", "10d"),
+       71: ("light snow", "13d"), 73: ("snow", "13d"), 75: ("heavy snow", "13d"), 77: ("snow grains", "13d"),
+       80: ("rain showers", "09d"), 81: ("rain showers", "09d"), 82: ("heavy rain showers", "09d"),
+       85: ("snow showers", "13d"), 86: ("heavy snow showers", "13d"),
+       95: ("thunderstorm", "11d"), 96: ("thunderstorm with hail", "11d"), 99: ("thunderstorm with hail", "11d")}
 
 calls_today = {"date": time.strftime("%Y-%m-%d"), "count": 0}
 
@@ -122,6 +142,47 @@ def fetch_weather(params):
         "country": raw.get("sys", {}).get("country", ""),
         "capturedAt": int(time.time() * 1000),
         "source": "OpenWeatherMap",
+    }
+
+
+def get_json(url, params):
+    with urllib.request.urlopen(f"{url}?{urllib.parse.urlencode(params)}", timeout=8) as res:
+        return json.load(res)
+
+
+def place_for(params):
+    """(lat, lon, city, country) for {lat, lon} or {q: "City,CC"}, using OpenWeatherMap's free geocoding."""
+    if "q" in params:
+        hit = (get_json(f"{OWM_GEO_URL}/direct", {"q": params["q"], "limit": 1, "appid": OWM_KEY}) or [None])[0]
+        if not hit:
+            raise KeyError("place not found")
+        return hit["lat"], hit["lon"], hit.get("name", ""), hit.get("country", "")
+    hit = (get_json(f"{OWM_GEO_URL}/reverse", {**params, "limit": 1, "appid": OWM_KEY}) or [{}])[0]
+    return params["lat"], params["lon"], hit.get("name", ""), hit.get("country", "")
+
+
+def fetch_past_weather(params, date):
+    """One past day's weather (high, low, conditions) from Open-Meteo, shaped like fetch_weather's result."""
+    lat, lon, city, country = place_for(params)
+    recent = (datetime.date.today() - datetime.date.fromisoformat(date)).days <= 80
+    raw = get_json(METEO_RECENT_URL if recent else METEO_ARCHIVE_URL, {
+        "latitude": round(lat, 2), "longitude": round(lon, 2), "start_date": date, "end_date": date,
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min", "timezone": "auto",
+    })
+    d = raw["daily"]
+    if d["temperature_2m_max"][0] is None:
+        raise KeyError("no data for that day yet")
+    description, icon = WMO.get(d["weather_code"][0], ("", ""))
+    return {
+        "tempC": round(d["temperature_2m_max"][0]),
+        "lowC": round(d["temperature_2m_min"][0]),
+        "description": description,
+        "icon": icon,
+        "city": city,
+        "country": country,
+        "date": date,
+        "capturedAt": int(time.time() * 1000),
+        "source": "Open-Meteo",
     }
 
 
@@ -239,6 +300,16 @@ class Handler(SimpleHTTPRequestHandler):
         if "lat" in params and not (math.isfinite(params["lat"]) and math.isfinite(params["lon"])
                                     and -90 <= params["lat"] <= 90 and -180 <= params["lon"] <= 180):
             return self.send_json(400, {"error": "lat must be -90..90 and lon -180..180"})
+        # A past day (the browser sends its own local date): Open-Meteo instead of current weather.
+        date = qs.get("date", [None])[0]
+        if date is not None:
+            try:
+                day = datetime.date.fromisoformat(date) if DATE_RE.match(date) else None
+            except ValueError:
+                day = None
+            # Allow "yesterday" in any time zone, but nothing in the future and nothing before 1940.
+            if not day or not (datetime.date(1940, 1, 1) <= day <= datetime.date.today() + datetime.timedelta(days=1)):
+                return self.send_json(400, {"error": "date must be a past day as YYYY-MM-DD"})
 
         today = time.strftime("%Y-%m-%d")
         if calls_today["date"] != today:
@@ -246,7 +317,7 @@ class Handler(SimpleHTTPRequestHandler):
         calls_today["count"] += 1
         started = time.time()
         try:
-            result = fetch_weather(params)
+            result = fetch_past_weather(params, date) if date else fetch_weather(params)
         except urllib.error.HTTPError as e:
             msg = {
                 401: "OpenWeatherMap rejected the key. New keys can take up to 2 hours to start working.",
@@ -255,13 +326,14 @@ class Handler(SimpleHTTPRequestHandler):
             }.get(e.code, f"OpenWeatherMap error {e.code}")
             print(f"[weather] HTTP {e.code} for {params}")
             return self.send_json(502, {"error": msg})
-        except (urllib.error.URLError, TimeoutError, KeyError, ValueError) as e:
+        except (urllib.error.URLError, TimeoutError, KeyError, ValueError, IndexError, TypeError) as e:
             print(f"[weather] failed: {e}")
-            return self.send_json(502, {"error": "Could not reach OpenWeatherMap. Check your internet connection."})
+            return self.send_json(502, {"error": "Could not get the weather right now. Try again in a minute."})
 
         ms = int((time.time() - started) * 1000)
-        print(f"[weather] {result['city']} {result['tempC']}C {result['description']} · {ms} ms · "
-              f"call #{calls_today['count']} today · cost $0.00 (free plan: 60/min, 1M/month)")
+        print(f"[weather] {result['date'] + ' ' if date else ''}{result['city']} {result['tempC']}C "
+              f"{result['description']} via {result['source']} · {ms} ms · "
+              f"call #{calls_today['count']} today · cost $0.00 (free plans)")
         return self.send_json(200, result)
 
     def log_message(self, fmt, *args):

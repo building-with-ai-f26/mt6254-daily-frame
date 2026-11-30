@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Daily Frame</title>
-<link rel="stylesheet" href="style.css?v=20261130g" />
+<link rel="stylesheet" href="style.css?v=20261130j" />
 <script src="/config.js"></script>
 <script src="analytics.js"></script>
 <script>
@@ -69,6 +69,7 @@
     <div id="weather" class="weather" hidden aria-live="polite">
       <span id="weather-icon" class="weather-icon icon" aria-hidden="true"></span>
       <span id="weather-text" class="weather-text ph-mask"></span>
+      <a id="weather-credit" class="weather-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" hidden>Weather data by Open-Meteo.com</a>
       <button id="weather-retry" class="text-btn small" hidden>Retry</button>
     </div>
 
@@ -130,8 +131,7 @@
 
     <div id="recap-body">
       <div id="collage-block" class="collage-block">
-        <div id="collage" class="collage ph-no-capture" aria-label="Animated collage of this month's photos"></div>
-        <button id="collage-toggle" class="text-btn small collage-toggle" aria-pressed="false"><span class="icon" aria-hidden="true">pause</span>Pause</button>
+        <div id="collage" class="collage ph-no-capture" role="group" aria-label="This month's photos, pinned to a cork board"></div>
       </div>
 
       <section class="recap-card ph-no-capture" id="recap-summary-card">
@@ -157,6 +157,6 @@
   </section>
 
 </main>
-<script src="app.js?v=20261130a"></script>
+<script src="app.js?v=20261130d"></script>
 </body>
 </html>

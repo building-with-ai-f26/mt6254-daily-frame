@@ -5,13 +5,13 @@
 ## 1. Project Overview
 - **What this repo builds:** Daily Frame, a private photo journal: one photo and one honest reflection per day, kept on your own device. Each day's post also saves a snapshot of that day's weather.
 - **Primary user & core workflow:** People who want to journal without performing for social media. Open the calendar, tap today, add a photo, write a reflection, and look back at the month. See the living PRD in `docs/index.html`.
-- **Tech stack:** Plain HTML/CSS/JavaScript (no build step, no framework) · IndexedDB in the browser for entries and photos · Python 3 standard library server (`server.py`) · OpenWeatherMap Current Weather API · OpenRouter → Claude Haiku 5.5 for the AI monthly recap summary (`recap_ai.py`) · PostHog for analytics and session replay · hosted on Render (free web service, `render.yaml`). No server database: the server stores nothing.
+- **Tech stack:** Plain HTML/CSS/JavaScript (no build step, no framework) · IndexedDB in the browser for entries and photos · Python 3 standard library server (`server.py`) · OpenWeatherMap Current Weather + Geocoding APIs (today) · Open-Meteo (past days; free, no key, CC BY 4.0, credit link required next to the data) · OpenRouter → Claude Haiku 5.5 for the AI monthly recap summary (`recap_ai.py`) · PostHog for analytics and session replay · hosted on Render (free web service, `render.yaml`). No server database: the server stores nothing.
 
 ## 2. Commands
 - **Install dependencies:** none. You only need Python 3 (preinstalled on macOS) and a browser.
 - **Set up keys (once):** `cp .env.example .env`, then put your OpenWeatherMap key (https://home.openweathermap.org/api_keys) after `OPENWEATHER_API_KEY=` and your OpenRouter key (https://openrouter.ai/keys) after `OPENROUTER_API_KEY=`. The human pastes keys; the agent never reads or prints them. The PostHog key is already filled in (it is public).
 - **Run locally:** `python3 server.py`, then open http://localhost:8000. Stop with Ctrl+C.
-- **Check the weather endpoint:** `curl "http://localhost:8000/api/weather?lat=40.73&lon=-74.00"`
+- **Check the weather endpoint:** `curl "http://127.0.0.1:8000/api/weather?lat=40.73&lon=-74.00"` (today) and add `&date=2026-11-23` for a past day. Use `127.0.0.1`: another project's `http.server` on port 8000 can take over `localhost`.
 - **Run deterministic tests:** `python3 -m unittest discover tests` (no network, no key, no cost).
 - **Run model evals:** `python3 tests/eval_recap.py --engine ai` (needs `OPENROUTER_API_KEY`; 10 calls, about $0.002). `--engine rules` scores the old on-device summary. `--from-json tests/results/<run>.json` re-scores saved output for free. Rubric and limits: `tests/RUBRIC.md`.
 
@@ -21,9 +21,9 @@ Use `server.py`, not `python3 -m http.server`: the plain file server cannot call
 
 | Path | What it is |
 | --- | --- |
-| `server.py` | Local server. Serves `app/`, answers `GET /api/weather` by calling OpenWeatherMap with the key from `.env`, answers `POST /api/recap` (AI summary, via `recap_ai.py`), and serves `GET /config.js` with the public PostHog settings. Logs each API call with timing and cost, never reflection text. |
+| `server.py` | Local server. Serves `app/`, answers `GET /api/weather` (today: OpenWeatherMap with the key from `.env`; `&date=` a past day: Open-Meteo, with the place name from OpenWeatherMap's geocoding), answers `POST /api/recap` (AI summary, via `recap_ai.py`), and serves `GET /config.js` with the public PostHog settings. Logs each API call with timing and cost, never reflection text. |
 | `recap_ai.py` | AI recap summary: validates entries, builds the prompt (`SYSTEM_PROMPTS`, current `PROMPT_VERSION`), calls OpenRouter, cleans the reply. The evals import it, so they test the exact prompt the app uses. |
-| `tests/` | `test_recap_ai.py` (unit tests), `eval_recap.py` + `recap_cases.json` + `RUBRIC.md` (Build 4 Track A evals), `results/` (saved eval runs). |
+| `tests/` | `test_recap_ai.py` and `test_weather.py` (unit tests), `eval_recap.py` + `recap_cases.json` + `RUBRIC.md` (Build 4 Track A evals), `results/` (saved eval runs). |
 | `app/index.html` | The single page: calendar view, day view (with the 5-face mood picker; faces live in `app/img/mood-1..5.png`) and monthly recap view. |
 | `app/app.js` | All app logic: IndexedDB storage, calendar, day view, photo resize and HEIC handling, reflection lock/edit, mood (`showMood`, `onMoodClick`), weather snapshot (`captureWeather`, `showWeather`), monthly recap (`openRecap`, `analyzeMonth`, `summaryText`) and animated collage (`buildCollage`), theme, analytics events. |
 | `app/analytics.js` | PostHog setup for the app, plus `track(event, props)` used by `app.js`. Does nothing if no key is set. |
@@ -35,16 +35,17 @@ Use `server.py`, not `python3 -m http.server`: the plain file server cannot call
 | `render.yaml` | Render Blueprint for the live site: start command and environment variables (the weather key is entered in Render, never here). |
 | `SECURITY.md` | Security audit: what was checked, found, fixed and still open. |
 
-**Data flow for one post:** photo or reflection saved in IndexedDB → first save of today calls `/api/weather?lat&lon` (rounded to 2 decimals; falls back to `WEATHER_CITY`) → `server.py` calls `api.openweathermap.org/data/2.5/weather` → trimmed result `{tempC, feelsLikeC, description, icon, city, country, capturedAt}` saved as `entry.weather` → shown under the date. Only today gets a snapshot (the free plan has no history).
+**Data flow for one post:** photo or reflection saved in IndexedDB → adding or replacing a photo on any day (and the first save of today) calls `/api/weather?lat&lon` with the person's location at that moment (rounded to 2 decimals; falls back to `WEATHER_CITY`), plus `&date=YYYY-MM-DD` for a past day → `server.py` calls OpenWeatherMap current weather (today, result `{tempC, feelsLikeC, description, icon, city, country, capturedAt}`) or Open-Meteo's daily history (past day, result adds `lowC` and `date`; `tempC` is the high) → saved as `entry.weather` → shown under the date. Past-day weather shows the required "Weather data by Open-Meteo.com" link.
 
 **Mood:** each day can store `entry.mood` (1 = rough … 5 = amazing). Tapping the selected face again clears it. A mood by itself is enough to keep a day's entry.
 
-**Monthly recap:** built in the browser from that month's IndexedDB entries. The summary paragraph is AI-written: `loadAiSummary` in `app.js` posts the month's `{date, mood, text}` (never photos) to `/api/recap` and caches the result in localStorage (`recap-ai:YYYY-MM`, keyed to a hash of the entries). Until it arrives, or if it fails, the on-device `summaryText` is shown. That on-device summary uses recurring words (counted by how many days they appear), one standout sentence per day, and mood counts and trend. The collage shows up to 9 photos in a 4-column mosaic that slowly drifts and swaps photos every ~3 s, and it starts paused when the device asks for reduced motion. URL: `#recap-YYYY-MM`.
+**Monthly recap:** built in the browser from that month's IndexedDB entries. The summary paragraph is AI-written: `loadAiSummary` in `app.js` posts the month's `{date, mood, text}` (never photos) to `/api/recap` and caches the result in localStorage (`recap-ai:YYYY-MM`, keyed to a hash of the entries). While it loads, the paragraph shows a blinking cursor; the summary then types itself out (`typeSummary`, instant with reduced motion). If the AI call fails, the on-device `summaryText` is typed out instead. That on-device summary uses recurring words (counted by how many days they appear), one standout sentence per day, and mood counts and trend. The collage is a cork board: up to 9 photos drop in one by one as tilted polaroids with push pins (`buildCollage`); with reduced motion they appear already pinned. URL: `#recap-YYYY-MM`.
 
 ## Privacy rules for this project
 - Photos never leave the device. Reflection text leaves it in exactly one place: `/api/recap`, to write the monthly summary (PRD v4 decision, shown to users in the recap footnote). Do not send reflections anywhere else, never store or log them on the server, and send only counts or flags to analytics. The mood value counts as private too: analytics get `mood_set`/`mood_cleared` with no value.
 - Anything that shows a photo or reflection gets the `ph-no-capture` class so PostHog replays block it. Location text gets `ph-mask`.
 - Never put the OpenWeatherMap key in anything under `app/` or `docs/`.
+- Weather services get only the rounded location (about 1 km) and, for a past day, the date. Never photos, text or moods.
 - Every route that calls an outside API goes through `rate_limited(visitor, route)` in `server.py` (weather: 10 per visitor per minute, 50 total; recap: 5 and 20, because each call costs money). Keep it that way for any new API route.
 - Never put the OpenRouter key in anything under `app/` or `docs/`.
 - Changing the AI prompt: add a new version to `SYSTEM_PROMPTS` instead of editing an old one, run the eval, and only then point `PROMPT_VERSION` at it.
