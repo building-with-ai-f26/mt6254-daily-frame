@@ -253,10 +253,11 @@ async function save(patch, k = currentDay) {
 // ---------- weather: a snapshot of today's weather, saved with today's post ----------
 // The browser asks our own server (server.py), which calls OpenWeatherMap with the key from .env.
 // The key never reaches the browser. Past days only show weather if it was captured that day.
-const WEATHER_ICONS = { '01d': '☀️', '01n': '🌙', '02d': '🌤️', '02n': '☁️', '03': '☁️', '04': '☁️', '09': '🌧️', '10': '🌦️', '11': '⛈️', '13': '❄️', '50': '🌫️' };
+// Material Symbols Rounded names (the font in app/fonts/ draws each name as its icon).
+const WEATHER_ICONS = { '01d': 'clear_day', '01n': 'bedtime', '02d': 'partly_cloudy_day', '02n': 'partly_cloudy_night', '03': 'cloud', '04': 'cloud', '09': 'rainy', '10': 'rainy', '11': 'thunderstorm', '13': 'weather_snowy', '50': 'foggy' };
 let weatherInFlight = null, weatherFailedFor = null;
 
-function weatherIcon(code = '') { return WEATHER_ICONS[code] || WEATHER_ICONS[code.slice(0, 2)] || '🌡️'; }
+function weatherIcon(code = '') { return WEATHER_ICONS[code] || WEATHER_ICONS[code.slice(0, 2)] || 'thermostat'; }
 const toF = (c) => Math.round(c * 9 / 5 + 32);
 
 function showWeather(w, { loading = false, error = '' } = {}) {
@@ -264,9 +265,9 @@ function showWeather(w, { loading = false, error = '' } = {}) {
   $('weather-retry').hidden = !error;
   box.classList.toggle('error', !!error);
   if (loading) {
-    box.hidden = false; $('weather-icon').textContent = '⋯'; $('weather-text').textContent = 'Getting today\'s weather…'; return;
+    box.hidden = false; $('weather-icon').textContent = 'more_horiz'; $('weather-text').textContent = 'Getting today\'s weather…'; return;
   }
-  if (error) { box.hidden = false; $('weather-icon').textContent = '⚠️'; $('weather-text').textContent = error; return; }
+  if (error) { box.hidden = false; $('weather-icon').textContent = 'warning'; $('weather-text').textContent = error; return; }
   if (!w) { box.hidden = true; return; }
   box.hidden = false;
   $('weather-icon').textContent = weatherIcon(w.icon);
@@ -579,7 +580,8 @@ function buildCollage(photoEntries) {
 function setCollagePaused(paused) {
   collagePaused = paused;
   $('collage').classList.toggle('paused', paused);
-  $('collage-toggle').textContent = paused ? '▶ Play' : '❚❚ Pause';
+  $('collage-toggle').replaceChildren(el('span', 'icon', paused ? 'play_arrow' : 'pause'), paused ? 'Play' : 'Pause');
+  $('collage-toggle').firstChild.setAttribute('aria-hidden', 'true');
   $('collage-toggle').setAttribute('aria-pressed', String(paused));
 }
 

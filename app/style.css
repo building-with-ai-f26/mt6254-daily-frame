@@ -24,7 +24,7 @@
   --card: rgba(255, 253, 246, .62);
   --card-solid: #fdfaf0;
   --ink: #34484a;
-  --muted: #6f8381;
+  --muted: #4c5f5d;            /* ≥ 4.5:1 on the cream and mint sky */
   --line: rgba(105, 140, 136, .26);
   --empty: rgba(255, 255, 255, .46);
   --photo-bg: #2e3b3c;
@@ -33,7 +33,8 @@
   --shadow: 0 8px 28px rgba(70, 110, 105, .12);
   --sky-tint: linear-gradient(rgba(255, 252, 240, .08), rgba(255, 252, 240, .08));
   --cell-border: rgba(52, 72, 74, .42);
-  --accent-ink: color-mix(in oklab, var(--accent) 80%, #1f2f30);
+  --accent-ink: #2f5f5a;       /* teal text: ≥ 5:1 on the sky */
+  --accent-strong: #3d6f69;    /* teal fill behind white text: 5.7:1 */
   --accent-soft: color-mix(in oklab, var(--accent) 22%, var(--card-solid));
   color-scheme: light;
 }
@@ -44,15 +45,16 @@
   --card: rgba(26, 36, 40, .62);
   --card-solid: #1f2a2e;
   --ink: #eef3ef;
-  --muted: #a3b4b1;
+  --muted: #c6d3d0;
   --line: rgba(255, 255, 255, .12);
   --empty: rgba(255, 255, 255, .07);
   --photo-bg: #0f1517;
   --danger: #ff8a78;
   --shadow: 0 8px 28px rgba(0, 0, 0, .3);
-  --sky-tint: linear-gradient(rgba(22, 30, 48, .62), rgba(16, 36, 40, .7));
+  --sky-tint: linear-gradient(rgba(22, 30, 48, .8), rgba(16, 36, 40, .84));
   --cell-border: rgba(255, 255, 255, .5);
-  --accent-ink: color-mix(in oklab, var(--accent) 70%, #ffffff);
+  --accent-ink: #addfd6;
+  --accent-strong: #3d6f69;
   --accent-soft: color-mix(in oklab, var(--accent) 30%, var(--card-solid));
   color-scheme: dark;
 }
@@ -62,15 +64,16 @@
     --card: rgba(26, 36, 40, .62);
     --card-solid: #1f2a2e;
     --ink: #eef3ef;
-    --muted: #a3b4b1;
+    --muted: #c6d3d0;
     --line: rgba(255, 255, 255, .12);
     --empty: rgba(255, 255, 255, .07);
     --photo-bg: #0f1517;
     --danger: #ff8a78;
     --shadow: 0 8px 28px rgba(0, 0, 0, .3);
-    --sky-tint: linear-gradient(rgba(22, 30, 48, .62), rgba(16, 36, 40, .7));
+    --sky-tint: linear-gradient(rgba(22, 30, 48, .8), rgba(16, 36, 40, .84));
     --cell-border: rgba(255, 255, 255, .5);
-    --accent-ink: color-mix(in oklab, var(--accent) 70%, #ffffff);
+    --accent-ink: #addfd6;
+  --accent-strong: #3d6f69;
     --accent-soft: color-mix(in oklab, var(--accent) 30%, var(--card-solid));
     color-scheme: dark;
   }
@@ -87,7 +90,7 @@ body {
 .shell { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
 
 .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
-.eyebrow { display: inline-block; margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); font-weight: 700; }
+.eyebrow { display: inline-block; margin: 0; font-size: 16px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); font-weight: 700; }
 [data-accent="mix"] .eyebrow {
   background: linear-gradient(90deg, var(--pink), var(--orchid), var(--lavender), var(--blue), var(--sky));
   -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -95,7 +98,7 @@ body {
 h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; margin: 4px 0 0; }
 h1 { font-size: 34px; }
 h2 { font-size: 26px; margin: 12px 0 16px; }
-.summary { color: var(--muted); margin: 4px 0 20px; font-size: 14px; }
+.summary { color: var(--muted); margin: 4px 0 20px; font-size: 16px; }
 
 .nav { display: flex; gap: 6px; align-items: center; }
 button { font: inherit; }
@@ -106,7 +109,7 @@ button { font: inherit; }
 .icon-btn:disabled { opacity: .35; cursor: default; }
 .text-btn {
   background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px;
-  color: var(--ink); cursor: pointer; font-size: 14px; position: relative; overflow: hidden;
+  color: var(--ink); cursor: pointer; font-size: 16px; position: relative; overflow: hidden;
 }
 .text-btn input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .danger { color: var(--danger); }
@@ -122,12 +125,12 @@ button { font: inherit; }
   background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px;
   box-shadow: 0 10px 30px rgba(0,0,0,.15);
 }
-.panel-label { margin: 0 0 6px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.panel-label { margin: 0 0 6px; font-size: 16px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .panel-label + .segmented { margin-bottom: 14px; }
-.panel-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.panel-hint { margin: 8px 0 0; font-size: 16px; color: var(--muted); }
 .segmented { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--empty); border-radius: 999px; padding: 3px; }
 .segmented button {
-  border: none; background: none; color: var(--ink); padding: 5px 0; border-radius: 999px; cursor: pointer; font-size: 13px;
+  border: none; background: none; color: var(--ink); padding: 5px 0; border-radius: 999px; cursor: pointer; font-size: 16px;
 }
 .segmented button.active { background: var(--accent-soft); box-shadow: 0 1px 3px rgba(0,0,0,.15); font-weight: 600; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -140,7 +143,7 @@ button { font: inherit; }
 
 /* ---------- calendar ---------- */
 .weekdays, .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.weekdays span { text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding-bottom: 4px; }
+.weekdays span { text-align: center; font-size: 16px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding-bottom: 4px; }
 .cell {
   --day: var(--accent);
   aspect-ratio: 1 / 1; border-radius: 10px; background: var(--empty); border: none; padding: 0;
@@ -151,7 +154,7 @@ button { font: inherit; }
 .cell.future { opacity: .45; cursor: default; }
 .cell.today { outline: 2px solid var(--day); outline-offset: 1px; }
 .cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cell .num { position: absolute; top: 5px; left: 7px; font-size: 12px; font-weight: 600; }
+.cell .num { position: absolute; top: 5px; left: 7px; font-size: 16px; font-weight: 600; }
 .cell.today:not(.has-photo) .num { color: var(--accent-ink); }
 .cell.has-photo .num { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .cell .dot {
@@ -160,8 +163,8 @@ button { font: inherit; }
 }
 .cell:not(.blank):not(.future):hover { filter: brightness(.96); }
 
-.footnote { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
-.footnote.ai-note { text-align: left; margin: 8px 0 0; font-size: 12px; }
+.footnote { text-align: center; color: var(--muted); font-size: 16px; margin-top: 24px; }
+.footnote.ai-note { text-align: left; margin: 8px 0 0; font-size: 16px; }
 .footnote.ai-note:empty { display: none; }
 
 /* ---------- day view ---------- */
@@ -173,15 +176,15 @@ button { font: inherit; }
   min-height: 280px; cursor: pointer; position: relative; color: var(--ink); text-align: center; padding: 24px;
 }
 .photo-empty input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.photo-empty .plus { font-size: 40px; color: var(--accent); line-height: 1; }
-.photo-empty .hint { font-size: 13px; color: var(--muted); max-width: 340px; }
-.photo-empty .formats { font-size: 12px; margin-top: 4px; }
+.photo-empty .plus { font-size: 40px; color: var(--accent-ink); line-height: 1; }
+.photo-empty .hint { font-size: 16px; color: var(--muted); max-width: 340px; }
+.photo-empty .formats { font-size: 16px; margin-top: 4px; }
 .photo-actions { display: flex; gap: 8px; margin-top: 10px; }
 
 .reflection-head { display: flex; align-items: center; gap: 8px; margin: 24px 0 8px; min-height: 32px; }
-.reflection-label { margin: 0 auto 0 0; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.text-btn.small { padding: 4px 12px; font-size: 13px; }
-.text-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.reflection-label { margin: 0 auto 0 0; font-size: 16px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.text-btn.small { padding: 4px 12px; font-size: 16px; }
+.text-btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; font-weight: 600; }
 
 /* ---------- notebook paper: ruled lines + a margin line in the accent color ---------- */
 .notebook {
@@ -206,14 +209,14 @@ button { font: inherit; }
 textarea.notebook { resize: none; overflow: hidden; min-height: calc(var(--row) * 8 + var(--pad-top) + var(--row)); }
 textarea.notebook:focus { outline: 3px solid var(--accent-soft); border-color: var(--accent); }
 .notebook.view { white-space: pre-wrap; overflow-wrap: anywhere; cursor: default; }
-.save-status { font-size: 13px; color: var(--muted); min-height: 1.2em; margin: 6px 2px; }
+.save-status { font-size: 16px; color: var(--muted); min-height: 1.2em; margin: 6px 2px; }
 .save-status.error { color: var(--danger); }
 
 @media (max-width: 480px) {
   h1 { font-size: 26px; }
   .weekdays, .grid { gap: 4px; }
   .cell { border-radius: 7px; }
-  .cell .num { font-size: 10px; top: 3px; left: 5px; }
+  .cell .num { font-size: 16px; top: 3px; left: 5px; }
 }
 
 /* ---------- weather snapshot (day view) ---------- */
@@ -226,7 +229,7 @@ textarea.notebook:focus { outline: 3px solid var(--accent-soft); border-color: v
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--ink);
-  font-size: 14px;
+  font-size: 16px;
   max-width: 100%;
 }
 .weather[hidden] { display: none; }
@@ -235,7 +238,7 @@ textarea.notebook:focus { outline: 3px solid var(--accent-soft); border-color: v
 .weather.error { background: var(--empty); color: var(--muted); }
 
 /* ---------- mood picker (day view) ---------- */
-.section-label { margin: 0; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 400; }
+.section-label { margin: 0; font-size: 16px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 400; }
 .mood { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; }
 .mood-options { display: flex; gap: 6px; }
 .mood-options button {
@@ -248,11 +251,11 @@ textarea.notebook:focus { outline: 3px solid var(--accent-soft); border-color: v
   filter: none; opacity: 1; background: var(--accent-soft); border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent); transform: scale(1.08);
 }
-.mood-name { font-size: 14px; color: var(--muted); }
+.mood-name { font-size: 16px; color: var(--muted); }
 
 /* mood emoji on a calendar day */
 .cell .mood-badge {
-  position: absolute; bottom: 3px; left: 5px; font-size: 14px; line-height: 1;
+  position: absolute; bottom: 3px; left: 5px; font-size: 16px; line-height: 1;
   filter: drop-shadow(0 1px 2px rgba(0,0,0,.35));
 }
 
@@ -272,8 +275,8 @@ textarea.notebook:focus { outline: 3px solid var(--accent-soft); border-color: v
 .recap-summary { margin: 0; font: 18px/1.6 Georgia, "Times New Roman", serif; }
 .themes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .themes:empty { display: none; }
-.chip { background: var(--accent-soft); border-radius: 999px; padding: 3px 12px; font-size: 14px; }
-.chip small { color: var(--muted); font-size: 12px; }
+.chip { background: var(--accent-soft); border-radius: 999px; padding: 3px 12px; font-size: 16px; }
+.chip small { color: var(--muted); font-size: 16px; }
 
 .mood-bars { display: grid; gap: 6px; max-width: 420px; }
 .mood-bar { display: grid; grid-template-columns: 28px 1fr 28px; align-items: center; gap: 10px; }
@@ -281,11 +284,11 @@ textarea.notebook:focus { outline: 3px solid var(--accent-soft); border-color: v
 .bar-track { height: 10px; background: var(--empty); border-radius: 999px; overflow: hidden; }
 .bar-track .fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .6s ease; }
 [data-accent="mix"] .bar-track .fill { background: linear-gradient(90deg, var(--pink), var(--orchid), var(--lavender), var(--blue), var(--sky)); }
-.bar-count { font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.bar-count { font-size: 16px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .mood-strip { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 16px; }
 .strip-day {
   width: 26px; height: 26px; border-radius: 7px; border: none; background: var(--empty);
-  font-size: 15px; line-height: 1; padding: 0; cursor: pointer;
+  font-size: 16px; line-height: 1; padding: 0; cursor: pointer;
 }
 .strip-day.none::after { content: ''; display: block; width: 5px; height: 5px; margin: auto; border-radius: 50%; background: var(--line); }
 
@@ -295,7 +298,7 @@ textarea.notebook:focus { outline: 3px solid var(--accent-soft); border-color: v
   background: none; border: none; border-left: 3px solid var(--accent); padding: 4px 0 4px 14px;
 }
 .quote-text { display: block; font: italic 17px/1.55 Georgia, "Times New Roman", serif; }
-.quote-date { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
+.quote-date { display: block; margin-top: 4px; font-size: 16px; color: var(--muted); }
 .quote:hover .quote-text { color: var(--accent-ink); }
 
 /* ---------- animated collage ---------- */
@@ -315,7 +318,7 @@ textarea.notebook:focus { outline: 3px solid var(--accent-soft); border-color: v
 }
 .tile.swapping img { opacity: 0; }
 .tile-date {
-  position: absolute; left: 8px; bottom: 6px; font-size: 12px; font-weight: 600; color: #fff;
+  position: absolute; left: 8px; bottom: 6px; font-size: 16px; font-weight: 600; color: #fff;
   text-shadow: 0 1px 3px rgba(0,0,0,.7); opacity: 0; transition: opacity .2s;
 }
 .tile:hover .tile-date, .tile:focus-visible .tile-date { opacity: 1; }
@@ -336,7 +339,7 @@ textarea.notebook:focus { outline: 3px solid var(--accent-soft); border-color: v
 @media (max-width: 480px) {
   .collage { gap: 4px; border-radius: 12px; }
   .mood-options button { width: 40px; height: 40px; font-size: 20px; }
-  .cell .mood-badge { font-size: 11px; bottom: 2px; left: 3px; }
+  .cell .mood-badge { font-size: 16px; bottom: 2px; left: 3px; }
 }
 
 /* =====================================================================
@@ -356,7 +359,7 @@ h1, h2, .recap-summary, .quote-text, .notebook {
 }
 h1 { font-size: 44px; font-style: italic; letter-spacing: -.01em; line-height: 1.1; }
 h2 { font-size: 30px; font-style: italic; }
-.eyebrow { letter-spacing: .28em; font-weight: 600; font-size: 11px; }
+.eyebrow { letter-spacing: .28em; font-weight: 600; font-size: 16px; }
 .notebook { font-size: 18px; }
 
 /* frosted glass surfaces */
@@ -366,7 +369,7 @@ h2 { font-size: 30px; font-style: italic; }
 }
 .icon-btn, .text-btn { background: var(--card); border-color: var(--line); }
 .text-btn:hover, .icon-btn:not(:disabled):hover { background: var(--card-solid); }
-.text-btn.primary { background: var(--accent); border-color: var(--accent); }
+.text-btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); }
 .photo-wrap, .recap-card, .recap-empty { border-radius: 22px; box-shadow: var(--shadow); }
 .recap-card { padding: 22px 24px; }
 .notebook { border-radius: 18px; box-shadow: var(--shadow); }
@@ -395,9 +398,12 @@ h2 { font-size: 30px; font-style: italic; }
 .m-num { font-size: 40px; }
 .m-name { font-size: 46px; margin-top: 2px; }
 .m-year {
-  margin: 0 0 4px; display: flex; flex-direction: column; align-items: flex-end;
-  font-size: 22px; font-weight: 300; line-height: 1.05;
+  margin: 0; display: flex; flex-direction: column; align-items: flex-end;
+  font-weight: 300; line-height: 1;
 }
+/* both year lines are the same size as the month number ("11") */
+#year-a, #year-b { font-size: 40px; }
+#year-b { margin-top: 6px; }
 .summary-row { margin: 6px 0 30px; }
 
 .weekdays, .grid { gap: clamp(8px, 3.4vw, 22px); }
@@ -426,16 +432,17 @@ h2 { font-size: 30px; font-style: italic; }
 .cell.today.has-photo { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
 .cell .dot { bottom: 14%; right: auto; left: 50%; transform: translateX(-50%); width: 5px; height: 5px; box-shadow: none; }
 .cell.has-photo .dot { background: #fff; }
-.cell .mood-badge { bottom: auto; top: -7px; left: auto; right: -7px; font-size: 15px; }
+.cell .mood-badge { bottom: auto; top: -7px; left: auto; right: -7px; font-size: 16px; }
 .grid { padding-top: 6px; }
 
 @media (max-width: 480px) {
   .m-num { font-size: 30px; }
   .m-name { font-size: 34px; }
-  .m-year { font-size: 17px; }
-  .weekdays span { font-size: 14px; }
-  .cell .num { font-size: 15px; top: 0; left: 0; }
-  .cell .mood-badge { font-size: 12px; top: -6px; right: -5px; }
+  #year-a, #year-b { font-size: 30px; }
+  #year-b { margin-top: 4px; }
+  .weekdays span { font-size: 16px; }
+  .cell .num { font-size: 16px; top: 0; left: 0; }
+  .cell .mood-badge { font-size: 16px; top: -6px; right: -5px; }
 }
 .cell { overflow: visible; }
 .cell img { border-radius: inherit; }
@@ -447,9 +454,9 @@ h2 { font-size: 30px; font-style: italic; }
 }
 .day-night button {
   border: none; background: none; color: var(--muted); cursor: pointer;
-  padding: 4px 12px; border-radius: 999px; font-size: 14px; transition: background-color .2s, color .2s;
+  padding: 4px 12px; border-radius: 999px; font-size: 16px; transition: background-color .2s, color .2s;
 }
-.day-night button.active { background: var(--accent); color: #fff; font-weight: 600; }
+.day-night button.active { background: var(--accent-strong); color: #fff; font-weight: 600; }
 
 /* ---------- hand-drawn mood faces ---------- */
 .mood-face { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -487,12 +494,13 @@ img.mood-badge { position: absolute; width: 36px; height: 36px; top: -15px; righ
   --glass-filter: blur(22px) saturate(1.6);
 }
 :root[data-mode="dark"] {
-  --glass-bg: linear-gradient(140deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .04) 60%, rgba(255, 255, 255, .09));
+  --glass-bg: linear-gradient(140deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02) 60%, rgba(255, 255, 255, .05));  /* kept faint so text on it stays ≥ 4.5:1 */
   --glass-fill: rgba(255, 255, 255, .07);
   --glass-rim: rgba(255, 255, 255, .22);
   --glass-hi: rgba(255, 255, 255, .4);
   --glass-glow: rgba(255, 255, 255, .06);
   --glass-drop: 0 12px 32px rgba(0, 0, 0, .3), 0 2px 6px rgba(0, 0, 0, .2);
+  --glass-filter: blur(22px) saturate(1.6) brightness(.75);  /* dim the sky behind glass at night */
 }
 .photo-wrap, .recap-card, .recap-empty, .notebook, .weather,
 .text-btn:not(.primary), .icon-btn, .day-night, .recap-btn {
@@ -557,7 +565,7 @@ textarea.notebook:focus { outline: none; border-color: var(--glass-hi); box-shad
 /* Chubby runs small for its size: nudge the numbers up */
 .cell .num { font-size: 23px; }
 .weekdays span { font-size: 19px; }
-@media (max-width: 480px) { .cell .num { font-size: 17px; } .weekdays span { font-size: 15px; } }
+@media (max-width: 480px) { .cell .num { font-size: 17px; } .weekdays span { font-size: 16px; } }
 
 /* =====================================================================
    One typeface everywhere: Chubby
@@ -574,6 +582,45 @@ h1, h2, h3, .notebook, .recap-summary, .quote-text, .chip,
 h1 { font-size: 40px; }
 h2 { font-size: 30px; }
 /* Chubby is compact: lift the smallest labels so they stay readable */
-.eyebrow, .section-label, .reflection-label, .panel-label, .recap-card h3 { font-size: 13px; }
-.photo-empty .hint, .summary, .save-status, .quote-date, .bar-count { font-size: 15px; }
-.photo-empty .formats { font-size: 13px; }
+.eyebrow, .section-label, .reflection-label, .panel-label, .recap-card h3 { font-size: 16px; }
+.photo-empty .hint, .summary, .save-status, .quote-date, .bar-count { font-size: 16px; }
+.photo-empty .formats { font-size: 16px; }
+
+/* Readability: Chubby's letters sit close together, so open them up a little
+   (uppercase labels keep their own wider spacing) and nudge the main texts up. */
+body, button, input, textarea, select { letter-spacing: .03em; }
+.text-btn, .day-night button { font-size: 17px; }
+.mood-name { font-size: 18px; }
+.photo-empty { font-size: 18px; }
+.photo-empty .hint, .photo-empty .formats { font-size: 17px; max-width: 420px; }
+.notebook { --row: 34px; font-size: 20px; }
+
+/* =====================================================================
+   Icons: Material Symbols Rounded (Google Fonts, Apache 2.0), saved in
+   app/fonts/ so no request goes to Google. The file holds only the icons
+   the app uses. To add one, re-download with its name in icon_names
+   (see AGENTS.md).
+   ===================================================================== */
+@font-face {
+  font-family: "Material Symbols Rounded";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("fonts/material-symbols-rounded.woff2") format("woff2");
+}
+.icon {
+  font-family: "Material Symbols Rounded";
+  font-weight: normal; font-style: normal; font-size: 1.25em; line-height: 1;
+  letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr;
+  display: inline-block; vertical-align: middle;
+  font-feature-settings: "liga"; -webkit-font-smoothing: antialiased;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  user-select: none;
+}
+.icon-btn .icon { font-size: 22px; }
+.text-btn .icon, .day-night button .icon { margin: -2px 4px 0 -4px; }
+.text-btn, .day-night button { display: inline-flex; align-items: center; }
+[aria-pressed="true"] > .icon { font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24; }
+.icon-btn { display: inline-grid; place-items: center; padding: 0; }
+.photo-empty .plus.icon { font-size: 44px; }
+.weather-icon.icon { font-size: 22px; }

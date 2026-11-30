@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Daily Frame</title>
-<link rel="stylesheet" href="style.css?v=20261129a" />
+<link rel="stylesheet" href="style.css?v=20261130g" />
 <script src="/config.js"></script>
 <script src="analytics.js"></script>
 <script>
@@ -26,14 +26,14 @@
       <p class="eyebrow">Daily Frame</p>
       <div class="nav">
         <div class="day-night" id="mode-options" role="group" aria-label="Theme">
-          <button data-mode="light" aria-pressed="false">&#9728;&#xFE0E; Day</button>
-          <button data-mode="dark" aria-pressed="false">&#9790; Night</button>
+          <button data-mode="light" aria-pressed="false"><span class="icon" aria-hidden="true">light_mode</span>Day</button>
+          <button data-mode="dark" aria-pressed="false"><span class="icon" aria-hidden="true">dark_mode</span>Night</button>
         </div>
         <button id="today-btn" class="text-btn">Today</button>
         <button id="recap-btn" class="text-btn recap-btn">Month recap</button>
         <span class="arrows">
-          <button id="prev-month" class="icon-btn" aria-label="Previous month">&#8249;</button>
-          <button id="next-month" class="icon-btn" aria-label="Next month">&#8250;</button>
+          <button id="prev-month" class="icon-btn" aria-label="Previous month"><span class="icon" aria-hidden="true">chevron_left</span></button>
+          <button id="next-month" class="icon-btn" aria-label="Next month"><span class="icon" aria-hidden="true">chevron_right</span></button>
         </span>
       </div>
     </header>
@@ -57,17 +57,17 @@
   <!-- DAY VIEW -->
   <section id="day-view" hidden>
     <header class="top">
-      <button id="back-btn" class="text-btn">&#8249; Calendar</button>
+      <button id="back-btn" class="text-btn"><span class="icon" aria-hidden="true">arrow_back</span>Calendar</button>
       <div class="nav">
-        <button id="prev-day" class="icon-btn" aria-label="Previous day">&#8249;</button>
-        <button id="next-day" class="icon-btn" aria-label="Next day">&#8250;</button>
+        <button id="prev-day" class="icon-btn" aria-label="Previous day"><span class="icon" aria-hidden="true">chevron_left</span></button>
+        <button id="next-day" class="icon-btn" aria-label="Next day"><span class="icon" aria-hidden="true">chevron_right</span></button>
       </div>
     </header>
 
     <h2 id="day-label">Day</h2>
 
     <div id="weather" class="weather" hidden aria-live="polite">
-      <span id="weather-icon" class="weather-icon" aria-hidden="true"></span>
+      <span id="weather-icon" class="weather-icon icon" aria-hidden="true"></span>
       <span id="weather-text" class="weather-text ph-mask"></span>
       <button id="weather-retry" class="text-btn small" hidden>Retry</button>
     </div>
@@ -87,7 +87,7 @@
     <div id="photo-wrap" class="photo-wrap">
       <img id="photo" class="ph-no-capture" alt="Photo for this day" hidden />
       <label id="photo-empty" class="photo-empty">
-        <span class="plus">+</span>
+        <span class="plus icon" aria-hidden="true">add_a_photo</span>
         <span>Add a photo for this day</span>
         <span class="hint">Click to choose, or drag a photo here. Any photo. It does not have to be a good one.</span>
         <span class="hint formats">JPG · PNG · HEIC/HEIF (iPhone) · WebP · AVIF · GIF · BMP</span>
@@ -96,15 +96,15 @@
     </div>
 
     <div class="photo-actions" id="photo-actions" hidden>
-      <label class="text-btn">Replace photo
+      <label class="text-btn"><span class="icon" aria-hidden="true">photo_camera</span>Replace photo
         <input id="replace-input" type="file" accept="image/*,.heic,.heif,.avif,.webp,.jpg,.jpeg,.png,.gif,.bmp" />
       </label>
-      <button id="delete-btn" class="text-btn danger">Delete day</button>
+      <button id="delete-btn" class="text-btn danger"><span class="icon" aria-hidden="true">delete</span>Delete day</button>
     </div>
 
     <div class="reflection-head">
       <label for="reflection" class="reflection-label">Reflection</label>
-      <button id="edit-btn" class="text-btn small" hidden>&#9998; Edit</button>
+      <button id="edit-btn" class="text-btn small" hidden><span class="icon" aria-hidden="true">edit</span>Edit</button>
       <button id="done-btn" class="text-btn small primary" hidden>Done</button>
     </div>
     <div id="reflection-view" class="notebook view ph-no-capture" hidden></div>
@@ -115,10 +115,10 @@
   <!-- MONTHLY RECAP VIEW -->
   <section id="recap-view" hidden>
     <header class="top">
-      <button id="recap-back" class="text-btn">&#8249; Calendar</button>
+      <button id="recap-back" class="text-btn"><span class="icon" aria-hidden="true">arrow_back</span>Calendar</button>
       <div class="nav">
-        <button id="recap-prev" class="icon-btn" aria-label="Previous month">&#8249;</button>
-        <button id="recap-next" class="icon-btn" aria-label="Next month">&#8250;</button>
+        <button id="recap-prev" class="icon-btn" aria-label="Previous month"><span class="icon" aria-hidden="true">chevron_left</span></button>
+        <button id="recap-next" class="icon-btn" aria-label="Next month"><span class="icon" aria-hidden="true">chevron_right</span></button>
       </div>
     </header>
 
@@ -131,7 +131,7 @@
     <div id="recap-body">
       <div id="collage-block" class="collage-block">
         <div id="collage" class="collage ph-no-capture" aria-label="Animated collage of this month's photos"></div>
-        <button id="collage-toggle" class="text-btn small collage-toggle" aria-pressed="false">Pause</button>
+        <button id="collage-toggle" class="text-btn small collage-toggle" aria-pressed="false"><span class="icon" aria-hidden="true">pause</span>Pause</button>
       </div>
 
       <section class="recap-card ph-no-capture" id="recap-summary-card">
@@ -157,6 +157,6 @@
   </section>
 
 </main>
-<script src="app.js?v=20261129a"></script>
+<script src="app.js?v=20261130a"></script>
 </body>
 </html>

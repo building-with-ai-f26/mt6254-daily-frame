@@ -28,6 +28,7 @@ Use `server.py`, not `python3 -m http.server`: the plain file server cannot call
 | `app/app.js` | All app logic: IndexedDB storage, calendar, day view, photo resize and HEIC handling, reflection lock/edit, mood (`showMood`, `onMoodClick`), weather snapshot (`captureWeather`, `showWeather`), monthly recap (`openRecap`, `analyzeMonth`, `summaryText`) and animated collage (`buildCollage`), theme, analytics events. |
 | `app/analytics.js` | PostHog setup for the app, plus `track(event, props)` used by `app.js`. Does nothing if no key is set. |
 | `app/style.css` | Styles: cloud background, Day/Night themes (Mist accent). |
+| `app/fonts/material-symbols-rounded.woff2` | Icons: Material Symbols Rounded from Google Fonts (Apache 2.0), saved in the app so visitors never contact Google. Use `<span class="icon" aria-hidden="true">icon_name</span>`. The file only contains the icons in use: to add one, download it again from `https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=<all names, alphabetical, comma-separated>` (use a browser User-Agent and follow the woff2 URL in the CSS). |
 | `app/vendor/heic-to.js` | Vendored HEIC converter (loaded only for iPhone photos). |
 | `docs/index.html` | Public Product Page (GitHub Pages): pitch, living PRD, build log. Has its own PostHog snippet. |
 | `.env.example` | Template for `.env`. Real `.env` is git-ignored. |
@@ -47,6 +48,8 @@ Use `server.py`, not `python3 -m http.server`: the plain file server cannot call
 - Every route that calls an outside API goes through `rate_limited(visitor, route)` in `server.py` (weather: 10 per visitor per minute, 50 total; recap: 5 and 20, because each call costs money). Keep it that way for any new API route.
 - Never put the OpenRouter key in anything under `app/` or `docs/`.
 - Changing the AI prompt: add a new version to `SYSTEM_PROMPTS` instead of editing an old one, run the eval, and only then point `PROMPT_VERSION` at it.
+
+- **Text is at least 16px everywhere** in `app/style.css`, including the phone (`max-width: 480px`) rules.
 
 ## 3. Non-Negotiable Engineering Rules
 1. **Plan before coding:** Before touching multiple files, propose a brief plan and wait for approval.
