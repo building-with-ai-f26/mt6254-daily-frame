@@ -659,3 +659,18 @@ body, button, input, textarea, select { letter-spacing: .03em; }
 .weather { flex-wrap: wrap; }
 .weather:has(.weather-credit:not([hidden])) { border-radius: 18px; }
 .weather-credit { flex-basis: 100%; font-size: 16px; color: var(--muted); text-underline-offset: 2px; }
+
+/* ---------- phones: weather as a rounded rectangle, calendar controls on one line ---------- */
+.nav-short { display: none; }
+@media (max-width: 480px) {
+  .weather { border-radius: 18px; }
+  #calendar-view .nav { flex-wrap: nowrap; gap: 6px; width: 100%; justify-content: space-between; }
+  /* Day/Night become icon-only; the words stay for screen readers */
+  .day-night .nav-word, .recap-btn .nav-word {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .day-night button { padding: 4px 10px; }
+  .day-night button .icon { margin: 0; }
+  .nav-short { display: inline; }
+  #calendar-view .text-btn { padding: 6px 12px; }
+}
