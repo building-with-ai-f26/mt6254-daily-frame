@@ -674,3 +674,9 @@ body, button, input, textarea, select { letter-spacing: .03em; }
   .nav-short { display: inline; }
   #calendar-view .text-btn { padding: 6px 12px; }
 }
+
+/* Phones: once a face is picked, the face speaks for itself, so hide the mood word.
+   (Screen readers still hear it from the pressed button's label.) */
+@media (max-width: 480px) {
+  #mood-options:has(button[aria-pressed="true"]) + .mood-name { display: none; }
+}
