@@ -359,8 +359,8 @@ Your browser can't play this video. <a href="assets/daily-frame-demo.mp4">Downlo
 <div class="stat-value">≈$0.0002 per AI recap · $0.00 per post (free weather call)</div>
 </div>
 <div class="stat-box">
-<div class="stat-label">User Evidence (Analytics from Build 2)</div>
-<div class="stat-value">PostHog live: pageviews, clicks, replay</div>
+<div class="stat-label">User Evidence (PostHog)</div>
+<div class="stat-value">15 live-app replays from ~8 browsers (Nov 30 – Dec 6)</div>
 </div>
 <div class="stat-box">
 <div class="stat-label">Sponsor Call (Week 6)</div>
@@ -444,6 +444,7 @@ Fixes made: turned off the model's hidden thinking and trimmed any cut-off reply
 <li><strong>No exposed keys:</strong> searched the whole Git history (every commit, every branch) for OpenRouter and OpenWeatherMap key patterns: none found, and <code>.env</code> has never been committed. Both keys live only in <code>.env</code> on my laptop and in Render's environment variables. The only key in browser code is PostHog's project key, which is public by design.</li>
 <li><strong>Logs:</strong> build and runtime logs are on Render under the service's <em>Logs</em> tab, and every deploy has its own log page. The Dec 6 deploy log shows the whole path: build finished (33.2 s), <code>python3 server.py</code> started on 0.0.0.0, and the server confirmed "Weather: key loaded", "PostHog: key loaded" and "AI recap: key loaded, anthropic/claude-haiku-5.5" without ever printing a key. At runtime <code>server.py</code> logs each weather and recap call with timing and cost, never reflection text.</li>
 <li><strong>Rollback check (Dec 6, 10:08 PM):</strong> the live app was on the newest release, with the past-day lock. On Render's Deploys page I clicked <em>Rollback</em> on the previous release (<code>a795b18</code>, Dec 1) and confirmed. A script checking the live site saw the old version being served <strong>19 seconds</strong> after I confirmed, and the site answered normally the whole time. That is well under the 2-minute goal. Then <em>Manual Deploy → Deploy latest commit</em> brought the newest release back in about a minute. One thing learned: after a rollback, Render turns Auto-Deploy off so a new push can't undo it by accident. That's fine here, because I deploy with Manual Deploy.</li>
+<li><strong>Outside users on the live app:</strong> friends tried <a href="https://daily-frame.onrender.com">daily-frame.onrender.com</a> on their own devices, with just the link and no help from me. PostHog session replay recorded 15 sessions on the live app between Nov 30 and Dec 6, from about 8 different browsers. The longest were 21 minutes (146 clicks), 23 minutes (44 clicks) and 19 minutes (44 clicks). Every visit is tagged <code>surface = live_app</code>, separate from my local testing. Replays show layout and clicks only: photos, reflections and the weather location are blocked, so I can see where people hesitate without reading anyone's journal. One thing learned: PostHog's replay list shows only the last few days by default, so at first it looked like nothing had been recorded until I widened it to 7 days.</li>
 <li><strong>2-Minute Video & Final Polish:</strong> The demo video is embedded at the top of this page (<a href="#live-demo">watch it</a>). The Product Page was restyled to match the app: the cloud sky, frosted-glass cards and the Chubby font.</li>
 <li><strong>Cost & time this week:</strong> $[0.00] · [0] hours</li>
 </ul>
