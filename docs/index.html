@@ -351,7 +351,7 @@ Your browser can't play this video. <a href="assets/daily-frame-demo.mp4">Downlo
 <div class="grid-2">
 <div class="stat-box">
 <div class="stat-label">Cumulative Build Spend</div>
-<div class="stat-value">$0.00</div>
+<div class="stat-value">$0.002 (OpenRouter, $50 hard cap)</div>
 </div>
 <div class="stat-box">
 <div class="stat-label">Est. Cost Per User Run</div>
@@ -439,7 +439,9 @@ Fixes made: turned off the model's hidden thinking and trimmed any cut-off reply
 <div class="log-entry">
 <h3>Build 5 · Ship.installer: Launch Ops, Rollback Check & 2-Min Video (Due Dec 7)</h3>
 <ul>
-<li><strong>Launch Ops & Safety:</strong> [Verified no exposed keys, set spend cap, tested 2-minute rollback]</li>
+<li><strong>Spending cap:</strong> the app's OpenRouter key ("daily frame") has a hard <strong>$50 limit</strong>. OpenRouter refuses calls once it is reached, so the AI recap can never cost more than that, even if the rate limit on <code>/api/recap</code> were bypassed. Spend on that key so far: <strong>$0.002</strong> (checked Dec 6). The key also expires on Dec 29, 2026, so it can't be used forever if it ever leaked. Weather APIs are on free plans with no card on file, so they cannot bill me.</li>
+<li><strong>No exposed keys:</strong> searched the whole Git history (every commit, every branch) for OpenRouter and OpenWeatherMap key patterns: none found, and <code>.env</code> has never been committed. Both keys live only in <code>.env</code> on my laptop and in Render's environment variables. The only key in browser code is PostHog's project key, which is public by design.</li>
+<li><strong>Logs & rollback check:</strong> [Render build and runtime logs, and the timed rollback, still to do]</li>
 <li><strong>2-Minute Video & Final Polish:</strong> The demo video is embedded at the top of this page (<a href="#live-demo">watch it</a>). The Product Page was restyled to match the app: the cloud sky, frosted-glass cards and the Chubby font.</li>
 <li><strong>Cost & time this week:</strong> $[0.00] · [0] hours</li>
 </ul>
