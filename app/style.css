@@ -680,3 +680,10 @@ body, button, input, textarea, select { letter-spacing: .03em; }
 @media (max-width: 480px) {
   #mood-options:has(button[aria-pressed="true"]) + .mood-name { display: none; }
 }
+
+/* ---------- past days are closed (read-only) ---------- */
+.photo-empty.closed { cursor: default; color: var(--muted); min-height: 160px; }
+.day-closed-note { font-size: 16px; color: var(--muted); margin: 10px 2px 0; }
+.notebook.view.empty { color: var(--muted); font-style: italic; }
+.mood-options button:disabled { cursor: default; transform: none; }
+.mood-options button:disabled:hover { transform: none; }

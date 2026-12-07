@@ -94,10 +94,15 @@
         <span class="hint formats">JPG · PNG · HEIC/HEIF (iPhone) · WebP · AVIF · GIF · BMP</span>
         <input id="photo-input" type="file" accept="image/*,.heic,.heif,.avif,.webp,.jpg,.jpeg,.png,.gif,.bmp" />
       </label>
+      <div id="photo-closed" class="photo-empty closed" hidden>
+        <span>No photo this day</span>
+      </div>
     </div>
 
+    <p id="day-closed-note" class="day-closed-note" hidden>This day has passed, so it can't be changed. You can add or edit a day's photo, mood and reflection until midnight.</p>
+
     <div class="photo-actions" id="photo-actions" hidden>
-      <label class="text-btn"><span class="icon" aria-hidden="true">photo_camera</span>Replace photo
+      <label id="replace-label" class="text-btn"><span class="icon" aria-hidden="true">photo_camera</span>Replace photo
         <input id="replace-input" type="file" accept="image/*,.heic,.heif,.avif,.webp,.jpg,.jpeg,.png,.gif,.bmp" />
       </label>
       <button id="delete-btn" class="text-btn danger"><span class="icon" aria-hidden="true">delete</span>Delete day</button>

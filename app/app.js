@@ -38,6 +38,8 @@ const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const todayKey = () => key(new Date());
 const isFuture = (k) => k > todayKey();
+// A day can be changed only while it is today. Once midnight passes, it is closed for good.
+const isPast = (k) => k < todayKey();
 
 // ---------- image decoding (JPG, PNG, WebP, AVIF, GIF, BMP natively; HEIC/HEIF via vendor/heic-to.js) ----------
 async function looksLikeHeic(file) {
@@ -97,6 +99,7 @@ async function resizeImage(file, maxSide = 1600) {
 // ---------- state ----------
 const $ = (id) => document.getElementById(id);
 let viewYear, viewMonth, currentDay = null, objectUrls = [];
+let dayLocked = false; // true when the open day has passed and can no longer be changed
 
 function revokeUrls() { objectUrls.forEach(URL.revokeObjectURL); objectUrls = []; }
 function urlFor(blob) { const u = URL.createObjectURL(blob); objectUrls.push(u); return u; }
@@ -170,6 +173,8 @@ async function openDay(k) {
   $('day-label').textContent = fromKey(k).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   $('next-day').disabled = k >= todayKey();
   setStatus('');
+  dayLocked = isPast(k);
+  $('day-closed-note').hidden = !dayLocked;
   const e = await getEntry(k);
   showPhoto(e?.photo || null);
   showWeather(e?.weather || null);
@@ -193,11 +198,13 @@ function autoGrow() {
 
 function setReflectionMode(mode, focus = true) {
   const text = $('reflection').value;
+  if (dayLocked) mode = 'view'; // a past day can be read but not edited
   const editing = mode === 'edit';
-  $('reflection-view').textContent = text;
+  $('reflection-view').textContent = text || (dayLocked ? 'Nothing written this day.' : '');
+  $('reflection-view').classList.toggle('empty', !text.trim());
   $('reflection-view').hidden = editing;
   $('reflection').hidden = !editing;
-  $('edit-btn').hidden = editing;
+  $('edit-btn').hidden = editing || dayLocked;
   // "Done" only makes sense once there is something written.
   $('done-btn').hidden = !editing || !text.trim();
   if (editing) {
@@ -235,11 +242,38 @@ function showPhoto(blob) {
     $('photo-empty').hidden = true; $('photo-actions').hidden = false;
   } else {
     img.hidden = true; img.removeAttribute('src'); delete img.dataset.url;
-    $('photo-empty').hidden = false; $('photo-actions').hidden = true;
+    $('photo-empty').hidden = dayLocked; $('photo-actions').hidden = true;
   }
+  $('photo-closed').hidden = !!blob || !dayLocked;
+  $('photo-input').disabled = dayLocked;
+  $('replace-input').disabled = dayLocked;
+  $('replace-label').hidden = dayLocked;
+}
+
+// Called when a change is tried on a day that has passed (for example, midnight came while it was open).
+function closeDay() {
+  if (dayLocked) return;
+  dayLocked = true;
+  clearTimeout(typingTimer);
+  typingTimer = null;
+  $('day-closed-note').hidden = false;
+  getEntry(currentDay).then((e) => {
+    showPhoto(e?.photo || null);
+    showMood(e?.mood || null);
+    $('reflection').value = e?.reflection || '';
+    setReflectionMode('view', false);
+  });
+  setStatus('This day has passed, so changes are no longer saved.', true);
 }
 
 async function save(patch, k = currentDay) {
+  // Past days are closed: no new photo, reflection edits or mood. (Weather can still be saved.)
+  if (isPast(k) && ['photo', 'reflection', 'mood'].some((f) => f in patch)) {
+    const e = await getEntry(k);
+    const was = { photo: e?.photo || null, reflection: e?.reflection || '', mood: e?.mood || null };
+    if (k === currentDay && Object.keys(patch).some((f) => f in was && patch[f] !== was[f])) closeDay();
+    return;
+  }
   const existing = (await getEntry(k)) || { date: k, photo: null, reflection: '' };
   const entry = { ...existing, ...patch, updatedAt: Date.now() };
   if (!entry.photo && !entry.reflection.trim() && !entry.mood) { await deleteEntry(k); return; }
@@ -328,6 +362,7 @@ function setStatus(text, isError = false) {
 async function usePhoto(file) {
   if (!file) return;
   const day = currentDay;
+  if (isPast(day)) { closeDay(); return; }
   setStatus((await looksLikeHeic(file)) ? 'Converting HEIC photo…' : 'Saving photo…');
   try {
     const blob = await resizeImage(file);
@@ -354,6 +389,7 @@ function onPhotoChosen(ev) {
 
 let typingTimer = null;
 function onReflectionInput() {
+  if (isPast(currentDay)) { closeDay(); return; }
   setStatus('Writing…');
   autoGrow();
   $('done-btn').hidden = !$('reflection').value.trim();
@@ -394,14 +430,16 @@ function showMood(m) {
     const on = Number(b.dataset.mood) === m;
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', String(on));
+    b.disabled = dayLocked;
   });
-  $('mood-name').textContent = m ? MOODS[m].name : (currentDay === todayKey() ? 'How did today feel?' : 'How did this day feel?');
+  $('mood-name').textContent = m ? MOODS[m].name : dayLocked ? 'No mood picked this day' : (currentDay === todayKey() ? 'How did today feel?' : 'How did this day feel?');
 }
 
 async function onMoodClick(e) {
   const b = e.target.closest('button[data-mood]');
   if (!b || !currentDay) return;
   const day = currentDay;
+  if (isPast(day)) { closeDay(); return; }
   await flushReflection(); // don't lose words typed in the last half second
   const m = Number(b.dataset.mood);
   const next = (await getEntry(day))?.mood === m ? null : m; // tap the same mood again to clear it
