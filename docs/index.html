@@ -17,255 +17,287 @@ posthog.register({ surface: 'product_page' });
 </script>
 
 <style>
-/* Matches the Daily Frame app: creme light mode, dark grey dark mode,
-   palette https://coolors.co/ff499e-d264b6-a480cf-779be7-49b6ff */
+/* Matches the Daily Frame app: watercolor cloud sky, frosted-glass cards, the Chubby
+   hand-lettered font for headings, and the app's mist-teal accent. Dark mode is the same sky at dusk. */
+@font-face {
+font-family: "Chubby";
+font-weight: 400;
+font-display: swap;
+src: url("assets/chubby-regular.otf") format("opentype");
+}
 :root {
 --pink: #FF499E;
 --orchid: #D264B6;
 --lavender: #A480CF;
 --blue: #779BE7;
 --sky: #49B6FF;
---rainbow: linear-gradient(90deg, var(--pink), var(--orchid), var(--lavender), var(--blue), var(--sky));
---bg: #f8f2e7;
---card: #fffbf4;
---text: #2b2622;
---muted: #7b7166;
---border: #e9dfcf;
---accent: var(--pink);
---tag-bg: #f0e7d8;
---code-bg: #f0e7d8;
+--honey: #C08A3E;
+--bg: #f6f2e4;
+--card: rgba(255, 253, 246, .66);
+--card-solid: #fdfaf0;
+--text: #34484a;
+--muted: #4c5f5d;
+--border: rgba(105, 140, 136, .26);
+--accent: #2f5f5a;
+--accent-strong: #3d6f69;
+--accent-soft: rgba(78, 139, 132, .16);
+--tag-bg: rgba(255, 255, 255, .55);
+--code-bg: rgba(78, 139, 132, .13);
 --btn-text: #fff;
+--shadow: 0 10px 30px rgba(70, 110, 105, .13);
+--sky-tint: linear-gradient(rgba(255, 252, 240, .08), rgba(255, 252, 240, .08));
+--glass: blur(14px) saturate(1.15);
+--display: "Chubby", "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
 color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
 :root {
---bg: #1e1e21;
---card: #29292d;
---text: #f2eff1;
---muted: #a39ea6;
---border: #3a3a40;
---tag-bg: #2b2b30;
---code-bg: #34343a;
---btn-text: #1e1e21;
+--bg: #182124;
+--card: rgba(26, 36, 40, .7);
+--card-solid: #1f2a2e;
+--text: #eef3ef;
+--muted: #c6d3d0;
+--border: rgba(255, 255, 255, .12);
+--accent: #addfd6;
+--accent-soft: rgba(173, 223, 214, .12);
+--tag-bg: rgba(255, 255, 255, .08);
+--code-bg: rgba(255, 255, 255, .09);
+--shadow: 0 10px 30px rgba(0, 0, 0, .32);
+--sky-tint: linear-gradient(rgba(22, 30, 48, .8), rgba(16, 36, 40, .84));
 color-scheme: dark;
 }
 }
 * { box-sizing: border-box; }
+html { background: var(--bg); scroll-behavior: smooth; scroll-padding-top: 76px; }
 body {
 margin: 0;
-font-family: -apple-system, BlinkMacSystemFont, "DM Sans", "Segoe UI", Roboto, sans-serif;
-background: var(--bg);
+font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", Roboto, sans-serif;
+font-size: 16.5px;
+background: transparent;
 color: var(--text);
-line-height: 1.6;
+line-height: 1.65;
+min-height: 100vh;
 }
-.container {
-max-width: 820px;
-margin: 0 auto;
-padding: 48px 24px 80px;
+/* fixed sky layer (a pseudo-element, because iOS ignores background-attachment: fixed) */
+body::before {
+content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+background: var(--sky-tint), url("assets/clouds.jpg") center / cover no-repeat, var(--bg);
 }
-header {
-padding-bottom: 28px;
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.container { max-width: 960px; margin: 0 auto; padding: 0 24px 72px; }
+
+/* ---------- sticky section nav ---------- */
+.topnav {
+position: sticky; top: 12px; z-index: 10;
+display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+width: fit-content; max-width: 100%; margin: 12px auto 0;
+padding: 6px; border-radius: 999px;
+background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow);
+-webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
+}
+.topnav .logo { font-family: var(--display); font-size: 18px; padding: 0 12px 0 10px; color: var(--text); text-decoration: none; }
+.topnav a.tab {
+font-size: 14px; font-weight: 600; text-decoration: none; color: var(--muted);
+padding: 7px 14px; border-radius: 999px;
+}
+.topnav a.tab:hover, .topnav a.tab:focus-visible { background: var(--accent-soft); color: var(--text); }
+.topnav a.tab.live { background: var(--accent-strong); color: #fff; }
+
+/* ---------- hero ---------- */
+header.hero {
+display: grid; grid-template-columns: 1.25fr 1fr; gap: 40px; align-items: center;
+padding: 64px 0 48px;
 }
 .eyebrow {
-display: inline-block;
-font-size: 12px;
-font-weight: 700;
-text-transform: uppercase;
-letter-spacing: 0.1em;
-background: var(--tag-bg);
-color: var(--muted);
-padding: 4px 10px;
-border-radius: 999px;
-margin-bottom: 14px;
+display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .16em;
+background: var(--tag-bg); color: var(--muted); border: 1px solid var(--border);
+padding: 5px 12px; border-radius: 999px; margin-bottom: 18px;
+-webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
 }
-.brand {
-display: block;
-font-size: 13px;
-font-weight: 700;
-letter-spacing: 0.14em;
-text-transform: uppercase;
-background: var(--rainbow);
--webkit-background-clip: text;
-background-clip: text;
-color: transparent;
-width: fit-content;
-margin-bottom: 4px;
-}
-h1, h2 {
-font-family: Georgia, "Times New Roman", serif;
-font-weight: 400;
-}
-h1 {
-font-size: 44px;
-line-height: 1.1;
-margin: 0 0 12px;
-letter-spacing: -0.01em;
-}
-.rainbow-bar {
-height: 4px;
-border-radius: 999px;
-background: var(--rainbow);
-margin-bottom: 28px;
-}
-.tagline {
-font-size: 19px;
-color: var(--muted);
-margin: 0 0 20px;
-}
-.cta-row {
-display: flex;
-gap: 12px;
-flex-wrap: wrap;
-}
+.brand { display: block; font-family: var(--display); font-size: 22px; color: var(--accent); margin-bottom: 6px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; font-synthesis: none; letter-spacing: .01em; }
+h1 { font-size: 52px; line-height: 1.08; margin: 0 0 18px; }
+.tagline { font-size: 19px; color: var(--muted); margin: 0 0 16px; max-width: 34em; }
+.cta-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
 .btn {
-display: inline-block;
-padding: 10px 18px;
-border-radius: 8px;
-font-weight: 600;
-font-size: 15px;
-text-decoration: none;
-background: var(--accent);
-color: var(--btn-text);
-font-weight: 700;
+display: inline-flex; align-items: center; gap: 6px;
+padding: 11px 20px; border-radius: 999px; font-weight: 700; font-size: 15px; text-decoration: none;
+background: var(--accent-strong); color: var(--btn-text); border: 1px solid var(--accent-strong);
+box-shadow: var(--shadow); transition: transform .15s, box-shadow .15s;
 }
+.btn:hover { transform: translateY(-1px); }
 .btn-secondary {
-background: var(--card);
-color: var(--text);
-border: 1px solid var(--border);
+background: var(--card); color: var(--text); border: 1px solid var(--border); box-shadow: none;
+-webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
 }
+.hero-art { position: relative; display: flex; justify-content: center; min-height: 420px; }
+
+/* polaroid frames with a pin, like the app's recap board */
+.polaroid {
+margin: 0; background: #fffdf6; padding: 10px 10px 14px; border-radius: 4px;
+box-shadow: 0 14px 34px rgba(40, 60, 58, .22); position: relative;
+}
+.polaroid img { display: block; width: 100%; border-radius: 2px; }
+.polaroid::before {
+content: ''; position: absolute; top: -9px; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
+background: radial-gradient(circle at 35% 35%, #ffd3e8 0 18%, var(--pink) 20% 100%);
+box-shadow: 0 3px 5px rgba(0, 0, 0, .25);
+}
+.polaroid.blue-pin::before { background: radial-gradient(circle at 35% 35%, #e3ecff 0 18%, var(--blue) 20% 100%); }
+.polaroid figcaption { font-family: var(--display); font-size: 15px; color: #34484a; text-align: center; margin-top: 10px; line-height: 1.3; }
+.hero-art .polaroid { width: 230px; }
+.hero-art .p1 { transform: rotate(-5deg); z-index: 2; }
+.hero-art .p2 { position: absolute; right: 0; top: 60px; transform: rotate(6deg); width: 200px; }
+.hero-art .p1 { margin-right: 120px; }
+
+/* ---------- cards ---------- */
 section {
-background: var(--card);
-border: 1px solid var(--border);
-border-radius: 12px;
-padding: 24px 28px;
-margin-bottom: 24px;
+background: var(--card); border: 1px solid var(--border); border-radius: 22px;
+padding: 32px 36px; margin-bottom: 28px; box-shadow: var(--shadow);
+-webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
 }
-h2 {
-font-size: 26px;
-margin: 0 0 14px;
+.section-kicker { font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin: 0 0 4px; }
+h2 { font-size: 34px; line-height: 1.15; margin: 0 0 16px; }
+h3 { font-size: 21px; margin: 28px 0 8px; color: var(--text); }
+p, ul, ol { margin: 0 0 14px; color: var(--text); }
+li { margin-bottom: 6px; }
+a { color: var(--accent); text-underline-offset: 3px; }
+li::marker { color: var(--accent-strong); }
+strong { font-weight: 650; }
+code { background: var(--code-bg); padding: 1px 7px; border-radius: 6px; font-size: .88em; }
+.meta { font-size: 14px; color: var(--muted); }
+
+/* status chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px; }
+.chip {
+display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600;
+padding: 6px 12px; border-radius: 999px; background: var(--tag-bg); border: 1px solid var(--border); color: var(--text);
 }
-h3 {
-font-size: 16px;
-margin: 20px 0 6px;
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #3fae74; box-shadow: 0 0 0 3px rgba(63, 174, 116, .2); }
+
+/* video */
+.video-frame {
+border-radius: 18px; overflow: hidden; background: #0f1517; border: 1px solid var(--border);
+box-shadow: 0 18px 40px rgba(40, 60, 58, .22); margin: 6px 0 10px;
 }
-p, ul {
-margin: 0 0 12px;
-color: var(--text);
+.video-frame video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+
+/* screenshots */
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; max-width: 600px; margin: 40px auto 22px; align-items: start; }
+.shots .polaroid:nth-child(1) { transform: rotate(-2deg); }
+.shots .polaroid:nth-child(2) { transform: rotate(1.5deg); margin-top: 18px; }
+.shots .polaroid figcaption { font-family: inherit; font-size: 13.5px; text-align: left; color: #4c5f5d; }
+.shots a { display: block; }
+
+/* stats */
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.stat-box { border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; background: var(--tag-bg); }
+.stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.stat-value { font-family: var(--display); font-size: 21px; line-height: 1.3; margin-top: 6px; }
+.stat-box:nth-child(1) { border-top: 4px solid var(--pink); }
+.stat-box:nth-child(2) { border-top: 4px solid var(--lavender); }
+.stat-box:nth-child(3) { border-top: 4px solid var(--blue); }
+.stat-box:nth-child(4) { border-top: 4px solid var(--sky); }
+
+/* build log: a timeline */
+.log-entry { position: relative; padding: 0 0 8px 34px; margin-top: 22px; border-left: 2px solid var(--border); margin-left: 8px; }
+.log-entry::before {
+content: ''; position: absolute; left: -9px; top: 6px; width: 16px; height: 16px; border-radius: 50%;
+background: var(--card-solid); border: 3px solid var(--accent-strong);
 }
-a { color: var(--accent); }
-li::marker { color: var(--accent); }
-.grid-2 {
-display: grid;
-grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-gap: 16px;
-}
-.stat-box {
-border: 1px solid var(--border);
-border-radius: 8px;
-padding: 14px 16px;
-background: var(--bg);
-}
-.stat-label {
-font-size: 12px;
-color: var(--muted);
-text-transform: uppercase;
-letter-spacing: 0.04em;
-}
-.stat-value {
-font-size: 20px;
-font-weight: 700;
-margin-top: 4px;
-}
-.log-entry {
-border-top: 1px solid var(--border);
-padding-top: 16px;
-margin-top: 16px;
-}
-.log-entry:first-of-type {
-border-top: none;
-padding-top: 0;
-margin-top: 0;
-}
-.meta {
-font-size: 13px;
-color: var(--muted);
-}
-.shots {
-display: grid;
-grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-gap: 16px;
-margin: 16px 0 8px;
-}
-.shots figure { margin: 0; }
-.shots img {
-width: 100%;
-border: 1px solid var(--border);
-border-radius: 10px;
-display: block;
-}
-.shots figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
-code { background: var(--code-bg); padding: 1px 6px; border-radius: 4px; font-size: 14px; }
-.stat-box:nth-child(1) { border-top: 3px solid var(--pink); }
-.stat-box:nth-child(2) { border-top: 3px solid var(--lavender); }
-.stat-box:nth-child(3) { border-top: 3px solid var(--blue); }
-.stat-box:nth-child(4) { border-top: 3px solid var(--sky); }
-.shots-pair { grid-template-columns: 1.85fr 1fr; align-items: start; }
-@media (max-width: 600px) { .shots-pair { grid-template-columns: 1fr; } }
-.shot-wide { margin: 16px 0 8px; }
-.shot-wide img { width: 100%; border: 1px solid var(--border); border-radius: 10px; display: block; }
-.shot-wide figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
-@media (max-width: 480px) {
-h1 { font-size: 34px; }
-section { padding: 20px 18px; }
-}
-.log-entry table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
-.log-entry th, .log-entry td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+.log-entry:last-of-type { border-left-color: transparent; }
+.log-entry h3 { margin-top: 0; }
+.log-entry table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 12px 0; font-size: 14px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.log-entry th, .log-entry td { border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+.log-entry tr:last-child td { border-bottom: none; }
+.log-entry th { background: var(--accent-soft); font-weight: 700; }
 .log-entry td:nth-child(2) { white-space: nowrap; }
+.log-entry img { max-width: 100%; border: 1px solid var(--border); border-radius: 12px; margin-top: 8px; }
+
+footer { text-align: center; font-family: var(--display); font-size: 18px; color: var(--muted); margin-top: 36px; }
+
+@media (max-width: 820px) {
+header.hero { grid-template-columns: 1fr; padding-top: 40px; gap: 24px; }
+.hero-art { min-height: 360px; }
+}
+@media (max-width: 560px) {
+h1 { font-size: 38px; }
+h2 { font-size: 28px; }
+section { padding: 24px 20px; border-radius: 18px; }
+.shots { grid-template-columns: 1fr; max-width: 320px; }
+.shots .polaroid { transform: none !important; margin-top: 0 !important; }
+.topnav .logo { display: none; }
+.topnav a.tab { padding: 6px 10px; font-size: 13px; }
+.hero-art .polaroid { width: 190px; }
+.hero-art .p2 { width: 165px; }
+.hero-art .p1 { margin-right: 90px; }
+.log-entry { padding-left: 22px; }
+}
 </style>
 </head>
 <body>
 <div class="container">
+<nav class="topnav" aria-label="Sections">
+<a class="logo" href="#top">Daily Frame</a>
+<a class="tab" href="#live-demo">Demo</a>
+<a class="tab" href="#prd">PRD</a>
+<a class="tab" href="#build-log">Build log</a>
+<a class="tab live" href="https://daily-frame.onrender.com" onclick="window.posthog && posthog.capture('clicked_open_live_app', { from: 'nav' })">Open the app ↗</a>
+</nav>
+
 <!-- HERO / PRODUCT PITCH -->
-<header>
+<header class="hero" id="top">
+<div>
 <span class="eyebrow">NYU Stern · Building with AI · Fall 2026</span>
 <span class="brand">Daily Frame</span>
 <h1>One photo. One honest reflection. Just for you.</h1>
 <p class="tagline">For anyone tired of performing their life on social media: take one photo a day, write one honest reflection, and keep it just for yourself.</p>
 <p class="meta">Builder: Michelle (@mt6254) · Pod 8</p>
 <div class="cta-row">
-<a class="btn" href="#live-demo" onclick="window.posthog && posthog.capture('clicked_try_product')">See the Product →</a>
-<a class="btn btn-secondary" href="#prd">Read the Living PRD</a>
-<a class="btn btn-secondary" href="#build-log">Weekly Build Log</a>
+<a class="btn" href="https://daily-frame.onrender.com" onclick="window.posthog && posthog.capture('clicked_open_live_app', { from: 'hero' })">Open the live app ↗</a>
+<a class="btn btn-secondary" href="#live-demo" onclick="window.posthog && posthog.capture('clicked_try_product')">▶ Watch the 2-min demo</a>
+</div>
+</div>
+<div class="hero-art" aria-hidden="true">
+<figure class="polaroid p1"><img src="slide/phone-day.png" alt="" /><figcaption>a day, kept for me</figcaption></figure>
+<figure class="polaroid p2 blue-pin"><img src="slide/phone-recap.png" alt="" /><figcaption>my month, looking back</figcaption></figure>
 </div>
 </header>
-<div class="rainbow-bar"></div>
 
 <!-- DEMO / SCREENSHOT / VIDEO SHOWCASE -->
 <section id="live-demo">
-<h2>Product Showcase (Prototype / Live App / 2-Min Video)</h2>
-<p>
-<strong>Current Status:</strong> Build 3: live on the web, with a security audit (<a href="https://github.com/building-with-ai-f26/mt6254-daily-frame/blob/main/SECURITY.md">SECURITY.md</a>)<br />
-<strong>Live app:</strong> <a href="https://daily-frame.onrender.com">daily-frame.onrender.com</a> (works on a phone; the first visit can take about a minute while the free server wakes up). Screenshots below.
-</p>
-<figure class="shot-wide" id="weather-shot">
-<a href="app-weather.png"><img src="app-weather.png" alt="Daily Frame day view showing today's photo with a weather snapshot from OpenWeatherMap above it" onerror="document.getElementById('weather-shot').hidden = true" /></a>
-<figcaption>Build 2 working slice: add today's photo, and the app fetches the current weather from OpenWeatherMap (through a small local server that keeps the API key off the browser) and saves it with the post.</figcaption>
+<p class="section-kicker">Product showcase</p>
+<h2>See it in two minutes</h2>
+<div class="chips">
+<span class="chip"><span class="dot"></span>Live on Render</span>
+<span class="chip">Build 5 · deployed + demo video</span>
+<span class="chip">Security audit in <a href="https://github.com/building-with-ai-f26/mt6254-daily-frame/blob/main/SECURITY.md">SECURITY.md</a></span>
+</div>
+<div class="video-frame">
+<video controls playsinline preload="metadata" poster="assets/demo-poster.jpg" onplay="window.posthog && posthog.capture('demo_video_played')">
+<source src="assets/daily-frame-demo.mp4" type="video/mp4" />
+Your browser can't play this video. <a href="assets/daily-frame-demo.mp4">Download the demo (MP4)</a>.
+</video>
+</div>
+<p class="meta">Demo video: the problem, a full run of the live app (calendar, a day with weather and mood, the monthly recap), and the analytics and test evidence.</p>
+<p><strong>Live app:</strong> <a href="https://daily-frame.onrender.com">daily-frame.onrender.com</a>. It works on a phone; the first visit can take about a minute while the free server wakes up.</p>
+
+<div class="shots">
+<figure class="polaroid">
+<a href="slide/phone-day.png"><img src="slide/phone-day.png" alt="Daily Frame day view on a phone: date, weather snapshot, mood faces, the day's photo and a reflection on notebook lines" loading="lazy" /></a>
+<figcaption>Day view: today's photo, a weather snapshot (fetched through my server, so the API key stays off the browser), a mood, and a reflection on notebook lines.</figcaption>
 </figure>
-<div class="shots shots-pair">
-<figure>
-<a href="app-calendar.png"><img src="app-calendar.png" alt="Daily Frame calendar landing page in dark mode, showing a photo thumbnail on each day that has an entry" /></a>
-<figcaption>Calendar: one photo per day. A dot means there is a written reflection. Light and dark modes and five accent colors are under Theme.</figcaption>
-</figure>
-<figure>
-<a href="app-day-notebook.png"><img src="app-day-notebook.png" alt="Daily Frame day view in dark mode showing the full photo with a reflection underneath" /></a>
-<figcaption>Day view: the full photo and the reflection on notebook lines. Click Done to lock it, and Edit to change it.</figcaption>
+<figure class="polaroid blue-pin">
+<a href="slide/phone-recap.png"><img src="slide/phone-recap.png" alt="Daily Frame monthly recap on a phone: polaroids pinned to a cork board with an AI-written summary of the month" loading="lazy" /></a>
+<figcaption>Monthly recap: the month's photos pinned to a cork board, with a short AI-written note about it.</figcaption>
 </figure>
 </div>
-<p class="meta">Calendar and day screenshots use placeholder images and sample entries. To run it yourself: clone the repo, run <code>cp .env.example .env</code> and add a free OpenWeatherMap key, then <code>python3 server.py</code> and open <code>http://localhost:8000</code>. Full steps are in <a href="https://github.com/building-with-ai-f26/mt6254-daily-frame/blob/main/AGENTS.md">AGENTS.md</a>.</p>
+<p class="meta">Screenshots use illustrated sample entries. To run it yourself: clone the repo, run <code>cp .env.example .env</code> and add a free OpenWeatherMap key, then <code>python3 server.py</code> and open <code>http://localhost:8000</code>. Full steps are in <a href="https://github.com/building-with-ai-f26/mt6254-daily-frame/blob/main/AGENTS.md">AGENTS.md</a>.</p>
 </section>
 
 <!-- LIVING PRD (Updated every week!) -->
 <section id="prd">
+<p class="section-kicker">Living PRD</p>
 <h2>Living PRD (Product Requirements Document)</h2>
 <p class="meta">PRD v4 · Nov 29, 2026 (v3: Nov 23, v2: Nov 16, v1: Nov 7). Updated every week as we test with real users and learn what works.</p>
 
@@ -338,6 +370,7 @@ section { padding: 20px 18px; }
 
 <!-- WEEKLY BUILD LOG (Updated at least twice a week via Git commits) -->
 <section id="build-log">
+<p class="section-kicker">Week by week</p>
 <h2>Weekly Build Log</h2>
 <p class="meta">Build on at least two separate days each week outside class, including the November 3 break. Push commits and log actual progress, failures, PRD changes, costs, and hours here. All build deadlines are noon, New York time.</p>
 
@@ -407,11 +440,12 @@ Fixes made: turned off the model's hidden thinking and trimmed any cut-off reply
 <h3>Build 5 · Ship.installer: Launch Ops, Rollback Check & 2-Min Video (Due Dec 7)</h3>
 <ul>
 <li><strong>Launch Ops & Safety:</strong> [Verified no exposed keys, set spend cap, tested 2-minute rollback]</li>
-<li><strong>2-Minute Video & Final Polish:</strong> [Link/embed above]</li>
+<li><strong>2-Minute Video & Final Polish:</strong> The demo video is embedded at the top of this page (<a href="#live-demo">watch it</a>). The Product Page was restyled to match the app: the cloud sky, frosted-glass cards and the Chubby font.</li>
 <li><strong>Cost & time this week:</strong> $[0.00] · [0] hours</li>
 </ul>
 </div>
 </section>
+<footer>Just for you. No likes, no followers.</footer>
 </div>
 </body>
 </html>
